@@ -422,13 +422,6 @@
             <button
               class="quick-pill chip-enter"
               style="--chip-delay: 730ms;"
-              onclick={() => document.getElementById('balloon-game')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            >
-              Pecahkan Balon
-            </button>
-            <button
-              class="quick-pill chip-enter"
-              style="--chip-delay: 790ms;"
               onclick={() => app.navigate('pca')}
             >
               Peta PCA 2D
