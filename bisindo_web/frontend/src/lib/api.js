@@ -1,7 +1,7 @@
 export const CLASS_COLORS = {
-  A: '#FA500F', B: '#2563EB', C: '#157347', D: '#D97706',
-  E: '#9333EA', F: '#0891B2', G: '#65A30D', H: '#DC2626',
-  I: '#4F46E5', K: '#9A5B0A', L: '#0D9488',
+  A: '#F59E0B', B: '#38BDF8', C: '#10B981', D: '#A855F7',
+  E: '#F43F5E', F: '#22D3EE', G: '#84CC16', H: '#EF4444',
+  I: '#818CF8', K: '#FB923C', L: '#2DD4BF',
 };
 
 export async function fetchBootstrap() {
@@ -46,6 +46,16 @@ export async function apiPredictBatch(items, activeModel = 'ENSEMBLE') {
 
 export function downloadCsv(filename, csvText) {
   const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function downloadJson(filename, obj) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

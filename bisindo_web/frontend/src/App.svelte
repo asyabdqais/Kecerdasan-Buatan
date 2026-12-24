@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import { app } from './lib/store.svelte.js';
   import { fetchBootstrap } from './lib/api.js';
   import Navbar from './components/Navbar.svelte';
@@ -10,10 +11,19 @@
   import BatchView from './views/BatchView.svelte';
   import PcaView from './views/PcaView.svelte';
   import EvalView from './views/EvalView.svelte';
+  import ApiDocsView from './views/ApiDocsView.svelte';
+  import ContributorsView from './views/ContributorsView.svelte';
+  import DatasetRecorderModal from './components/DatasetRecorderModal.svelte';
 
   let loadError = $state('');
+  let reduceMotion = $state(false);
 
   onMount(async () => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    reduceMotion = Boolean(mq?.matches);
+    const syncMotion = () => { reduceMotion = Boolean(mq?.matches); };
+    mq?.addEventListener('change', syncMotion);
+
     try {
       const data = await fetchBootstrap();
       app.bootstrap = data;
@@ -26,6 +36,8 @@
     } finally {
       app.loading = false;
     }
+
+    return () => mq?.removeEventListener('change', syncMotion);
   });
 </script>
 
@@ -39,20 +51,34 @@
     </div>
   {/if}
 
-  {#if app.route === 'home'}
-    <HomeView />
-  {:else if app.route === 'studio'}
-    <TranslatorView />
-  {:else if app.route === 'academy'}
-    <AcademyView />
-  {:else if app.route === 'batch'}
-    <BatchView />
-  {:else if app.route === 'pca'}
-    <PcaView />
-  {:else if app.route === 'evaluation'}
-    <EvalView />
-  {/if}
+  {#key app.route}
+    <div
+      class="route-frame"
+      in:fly={{ y: reduceMotion ? 0 : 10, duration: reduceMotion ? 0 : 240, easing: cubicOut }}
+    >
+      {#if app.route === 'home'}
+        <HomeView />
+      {:else if app.route === 'studio'}
+        <TranslatorView />
+      {:else if app.route === 'academy'}
+        <AcademyView />
+      {:else if app.route === 'batch'}
+        <BatchView />
+      {:else if app.route === 'pca'}
+        <PcaView />
+      {:else if app.route === 'evaluation'}
+        <EvalView />
+      {:else if app.route === 'docs'}
+        <ApiDocsView />
+      {:else if app.route === 'contributors'}
+        <ContributorsView />
+      {/if}
+    </div>
+  {/key}
 </main>
+
+<!-- Global Dataset Contribution Studio (LOSO Burst Recorder) -->
+<DatasetRecorderModal />
 
 <!-- Minimal Toast Stack -->
 <div class="toast-stack" role="status" aria-live="polite">
@@ -62,9 +88,16 @@
 </div>
 
 <style>
+  .route-frame {
+    min-height: calc(100vh - var(--header-h));
+  }
+
   .error-banner {
-    padding: 14px 36px;
+    margin-top: 16px;
+    padding: 13px 20px;
     background: var(--err-bg);
+    border: 1px solid var(--err-border);
+    border-radius: var(--radius-card-sm);
     color: var(--err);
     font-size: 13px;
     display: flex;
@@ -84,11 +117,13 @@
   }
 
   .toast {
-    background: var(--ink);
-    color: var(--ink-inverse);
-    padding: 10px 16px;
+    background: var(--bg-nested);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    padding: 10px 18px;
     font-size: 12.5px;
-    font-weight: 400;
+    font-weight: 500;
     box-shadow: var(--shadow-popover);
   }
 </style>

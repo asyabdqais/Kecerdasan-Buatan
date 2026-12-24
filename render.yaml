@@ -1,0 +1,25 @@
+# Render Blueprint — Isyarat · BISINDO Vision AI
+# Dokumentasi: https://render.com/docs/blueprint-spec
+# Deploy 1-klik: Render Dashboard -> New + -> Blueprint -> pilih repo GitHub ini.
+
+services:
+  - type: web
+    name: isyarat-bisindo-ai
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: bisindo_web
+    buildCommand: >-
+      pip install --upgrade pip &&
+      pip install -r requirements.txt &&
+      python -c "from ai_engine import BisindoAIEngine; BisindoAIEngine()"
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: PYTHONDONTWRITEBYTECODE
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"

@@ -1,4 +1,4 @@
-"""FastAPI Inference & Analytics Server untuk BISINDO Vision AI Studio."""
+"""FastAPI Inference & Analytics Server untuk Isyarat · BISINDO Vision AI."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
 TEAM_INFO = {
-    "title": "BISINDO Vision AI Studio",
+    "title": "Isyarat · BISINDO Vision AI",
     "subtitle": "Sistem Klasifikasi & Pembelajaran Isyarat Tangan BISINDO Berbasis 128-Dim Geometric Keypoints & Meta-Ensemble AI",
     "course": "UAS Kecerdasan Buatan — 2026",
     "institution": "Teknik Informatika • Fakultas Sains & Teknologi • UIN Sultan Syarif Kasim Riau",
@@ -46,13 +46,13 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="BISINDO Vision AI — Inference & XAI API",
+    title="Isyarat · BISINDO Vision AI — Inference & XAI API",
     description=(
         "REST API Inferensi Real-Time untuk Klasifikasi 11 Huruf Statis BISINDO (A–L tanpa J) "
-        "dengan 4 Model (KNN, SVM, Random Forest, Meta-Ensemble), OOD Anomaly Guard, "
-        "Explainable AI (XAI) Anatomi Jari, dan Proyeksi PCA 2D."
+        "dengan Evaluasi LOSO / Out-of-Fold CV Bebas Kebocoran Data, 4 Model (KNN, SVM, Random Forest, Meta-Ensemble), "
+        "Explainable OOD Diagnostics, Visual XAI Anatomi Jari, Ghost Pose Centroids, dan Proyeksi PCA 2D."
     ),
-    version="2.0.0",
+    version="2.5.0",
     lifespan=lifespan,
 )
 
@@ -72,10 +72,26 @@ def _get_engine() -> BisindoAIEngine:
 
 
 class PredictRequest(BaseModel):
-    features: List[float] = Field(..., min_length=128, max_length=128, description="Vektor 128 fitur landmark tangan ternormalisasi.")
-    active_model: str = Field(default="ENSEMBLE", description="Model utama: ENSEMBLE, KNN, SVM, atau RF.")
-    detected_hands: Optional[int] = Field(default=None, ge=0, le=2, description="Jumlah tangan terdeteksi MediaPipe.")
-    target_label: Optional[str] = Field(default=None, description="Huruf target saat mode Latihan/Kuis untuk coaching XAI.")
+    features: List[float] = Field(
+        ...,
+        min_length=128,
+        max_length=128,
+        description="Vektor 128 fitur landmark tangan ternormalisasi.",
+    )
+    active_model: str = Field(
+        default="ENSEMBLE",
+        description="Model utama: ENSEMBLE, KNN, SVM, atau RF.",
+    )
+    detected_hands: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=2,
+        description="Jumlah tangan terdeteksi MediaPipe.",
+    )
+    target_label: Optional[str] = Field(
+        default=None,
+        description="Huruf target saat mode Latihan/Kuis untuk coaching XAI.",
+    )
 
 
 class BatchItem(BaseModel):
@@ -90,26 +106,32 @@ class BatchPredictRequest(BaseModel):
     active_model: str = Field(default="ENSEMBLE")
 
 
-@app.get("/api/health", tags=["System"])
+@app.api_route("/api/health", methods=["GET", "HEAD"], tags=["System"])
 def health() -> Dict[str, Any]:
     eng = _get_engine()
+    proto = eng.evaluation_report.get("cv_protocol", {})
     return {
         "status": "online",
         "boot_seconds": state.get("boot_seconds", 0.0),
         "samples": len(eng.df),
         "classes": CLASSES,
         "models": ["ENSEMBLE", "RF", "SVM", "KNN"],
+        "cv_protocol": proto.get("protocol"),
+        "loso_active": proto.get("loso_active", False),
+        "n_subjects": proto.get("n_subjects"),
     }
 
 
 @app.get("/api/bootstrap", tags=["Analytics"])
 def bootstrap() -> Dict[str, Any]:
-    """Mengembalikan seluruh data awal dashboard (evaluasi, PCA 2D, panduan skeleton, XAI global, kamus kata)."""
+    """Mengembalikan seluruh data awal dashboard (evaluasi LOSO/OOF CV, PCA 2D, panduan Ghost Pose, XAI global, kamus kata)."""
     eng = _get_engine()
     return {
         "team": TEAM_INFO,
         "classes": CLASSES,
         "one_hand_classes": sorted(ONE_HAND_CLASSES),
+        "cv_protocol": eng.evaluation_report.get("cv_protocol"),
+        "confused_pairs": eng.evaluation_report.get("confused_pairs", []),
         "evaluation": eng.evaluation_report,
         "pca": eng.pca_payload,
         "global_xai": eng.global_xai,
@@ -121,7 +143,7 @@ def bootstrap() -> Dict[str, Any]:
 
 @app.post("/api/predict", tags=["Inference"])
 def predict(req: PredictRequest) -> Dict[str, Any]:
-    """Menjalankan inferensi 4 model sekaligus + Konsensus + OOD Guard + XAI Jari + Proyeksi PCA 2D."""
+    """Menjalankan inferensi 4 model + Konsensus + Top-3 Margin + Explainable OOD + Visual XAI Jari + PCA 2D."""
     eng = _get_engine()
     try:
         return eng.predict_vector(
@@ -156,7 +178,7 @@ def predict_batch(req: BatchPredictRequest) -> Dict[str, Any]:
             valid_hand_count += 1
         if pred["consensus"]["status"] == "UNANIMOUS":
             unanimous_count += 1
-        if pred["ood"]["status"] == "ANOMALY":
+        if pred["ood"]["status"] == "ANOMALY" or pred["ood_detail"]["is_ood"]:
             ood_count += 1
         is_match = None
         if item.expected_label and item.expected_label.upper() in CLASSES:
@@ -176,13 +198,17 @@ def predict_batch(req: BatchPredictRequest) -> Dict[str, Any]:
                 "consensus": pred["consensus"]["text"],
                 "consensus_status": pred["consensus"]["status"],
                 "ood_status": pred["ood"]["status"],
+                "ood_reason": pred["ood_detail"]["message_id"],
+                "is_ambiguous": pred["is_ambiguous"],
+                "margin": pred["margin"],
                 "knn": pred["models"]["KNN"]["label"],
                 "svm": pred["models"]["SVM"]["label"],
                 "rf": pred["models"]["RF"]["label"],
                 "ensemble": pred["models"]["ENSEMBLE"]["label"],
                 "expected_label": item.expected_label.upper() if item.expected_label else None,
                 "is_match": is_match,
-                "latency_ms": pred["latency_ms"],
+                "latency_ms": pred["inference_ms"],
+                "inference_ms": pred["inference_ms"],
             }
         )
 
@@ -206,7 +232,7 @@ def test_sample(
     active_model: str = "ENSEMBLE",
     target_label: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Mengambil sampel nyata dari 20% Holdout Test Set (111 sampel) + hasil inferensi langsung."""
+    """Mengambil sampel nyata dari dataset 554 sampel + hasil inferensi langsung."""
     eng = _get_engine()
     sample = eng.get_random_test_sample(label_filter=label)
     pred = eng.predict_vector(
@@ -223,6 +249,7 @@ def test_sample(
 
 @app.get("/api/guides", tags=["Academy"])
 def guides() -> Dict[str, Any]:
+    """Mengembalikan katalog 11 huruf BISINDO lengkap dengan medoid & ghost_landmarks centroid."""
     eng = _get_engine()
     return {"guides": eng.get_guide_catalog(), "metadata": LETTER_GUIDES}
 
@@ -230,6 +257,6 @@ def guides() -> Dict[str, Any]:
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
-@app.get("/", include_in_schema=False)
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 def root() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")

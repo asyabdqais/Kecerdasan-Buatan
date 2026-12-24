@@ -1,4 +1,5 @@
 <script>
+  import { onMount, tick } from 'svelte';
   import { app } from '../lib/store.svelte.js';
   import Icon from './Icon.svelte';
 
@@ -8,10 +9,11 @@
     { id: 'batch', label: 'Uji Massal' },
     { id: 'pca', label: 'Ruang PCA' },
     { id: 'evaluation', label: 'Evaluasi' },
+    { id: 'contributors', label: 'Tim' },
   ];
 
   const MODELS = [
-    { id: 'ENSEMBLE', name: 'Ensemble', desc: 'Soft-voting gabungan 3 model' },
+    { id: 'ENSEMBLE', name: 'Meta-Ensemble', desc: 'Soft-voting gabungan 3 model' },
     { id: 'RF', name: 'Random Forest', desc: '300 pohon keputusan paralel' },
     { id: 'SVM', name: 'SVM Linear', desc: 'Margin optimal ruang 128-D' },
     { id: 'KNN', name: 'KNN (K=1)', desc: 'Tetangga terdekat Manhattan' },
@@ -19,6 +21,34 @@
 
   let dropdownOpen = $state(false);
   let dropdownEl = $state(null);
+  let navEl = $state(null);
+  let pillLeft = $state(0);
+  let pillWidth = $state(0);
+  let pillVisible = $state(false);
+
+  async function syncNavPill() {
+    await tick();
+    if (!navEl) return;
+    const activeBtn = navEl.querySelector('.nav-link.active');
+    if (activeBtn) {
+      pillLeft = activeBtn.offsetLeft;
+      pillWidth = activeBtn.offsetWidth;
+      pillVisible = true;
+    } else {
+      pillVisible = false;
+    }
+  }
+
+  $effect(() => {
+    void app.route;
+    syncNavPill();
+  });
+
+  onMount(() => {
+    syncNavPill();
+    window.addEventListener('resize', syncNavPill);
+    return () => window.removeEventListener('resize', syncNavPill);
+  });
 
   function selectModel(modelId) {
     app.activeModel = modelId;
@@ -41,26 +71,34 @@
 
 <header class="masthead">
   <div class="masthead-inner">
+    <!-- Left: Minimal Bar-Chart Mark + Bold Grotesque Wordmark -->
     <button
-      class="brand-cell"
+      type="button"
+      class="brand-btn"
       class:active={app.route === 'home'}
       onclick={() => app.navigate('home')}
       aria-label="Beranda Isyarat"
     >
-      <svg class="brand-mark" viewBox="0 0 20 20" aria-hidden="true">
-        <rect x="2" y="2" width="5" height="5" fill="#FFD800" />
-        <rect x="7" y="2" width="5" height="5" fill="#FFAF00" />
-        <rect x="7" y="7" width="5" height="5" fill="#FF7A00" />
-        <rect x="12" y="12" width="6" height="6" fill="#FA500F" />
-        <rect x="2" y="12" width="5" height="6" fill="currentColor" />
+      <svg class="brand-mark" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <rect x="1.5" y="10" width="2.4" height="4.5" rx="0.6" opacity="0.42" />
+        <rect x="6.6" y="6.5" width="2.4" height="8" rx="0.6" opacity="0.72" />
+        <rect x="11.7" y="2.5" width="2.4" height="12" rx="0.6" />
       </svg>
       <span class="wordmark">Isyarat</span>
     </button>
 
-    <nav class="primary-nav" aria-label="Navigasi Utama">
+    <!-- Center: Navigation Links with Sliding Highlight Pill -->
+    <nav bind:this={navEl} class="primary-nav" aria-label="Navigasi Utama">
+      <span
+        class="nav-active-pill"
+        class:visible={pillVisible}
+        style="transform: translate3d({pillLeft}px, 0, 0); width: {pillWidth}px;"
+        aria-hidden="true"
+      ></span>
       {#each NAV_ITEMS as item}
         <button
-          class="nav-tab"
+          type="button"
+          class="nav-link"
           class:active={app.route === item.id}
           onclick={() => app.navigate(item.id)}
           aria-current={app.route === item.id ? 'page' : undefined}
@@ -70,80 +108,82 @@
       {/each}
     </nav>
 
-    <div class="nav-spacer" aria-hidden="true"></div>
-
+    <!-- Right: Morphing Theme Toggle + API Docs Pill + Primary Pill CTA / Model Dropdown -->
     <div class="masthead-right">
       <button
-        class="icon-cell"
-        onclick={() => app.toggleTheme()}
-        aria-label="Ganti tema terang atau gelap"
-        title="Ganti Tema"
+        type="button"
+        class="theme-toggle"
+        class:is-light={app.theme === 'light'}
+        onclick={(e) => app.toggleTheme(e)}
+        aria-label={app.theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+        aria-pressed={app.theme === 'light'}
+        title={app.theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
       >
-        <Icon name={app.theme === 'dark' ? 'sun' : 'moon'} size={15} />
+        <span class="theme-track" aria-hidden="true">
+          <span class="theme-icon icon-moon" class:visible={app.theme === 'dark'}>
+            <Icon name="moon" size={14} />
+          </span>
+          <span class="theme-icon icon-sun" class:visible={app.theme === 'light'}>
+            <Icon name="sun" size={14} />
+          </span>
+        </span>
       </button>
 
-      <a href="/docs" target="_blank" class="text-cell" title="Dokumentasi REST API Swagger">
-        API
-      </a>
+      <button
+        type="button"
+        class="ghost-pill"
+        class:active={app.route === 'docs'}
+        onclick={() => app.navigate('docs')}
+        aria-current={app.route === 'docs' ? 'page' : undefined}
+      >
+        API Docs
+      </button>
 
-      <div class="model-dropdown" bind:this={dropdownEl}>
+      {#if app.route === 'home'}
         <button
-          class="cta-cell"
-          onclick={(e) => { e.stopPropagation(); dropdownOpen = !dropdownOpen; }}
-          aria-haspopup="menu"
-          aria-expanded={dropdownOpen}
+          type="button"
+          class="solid-pill-cta"
+          onclick={() => app.navigate('studio', { action: 'camera' })}
         >
-          <span>{app.route === 'home' ? 'Mulai Sekarang' : `Model: ${app.activeModel}`}</span>
-          <span class="chev" class:flipped={dropdownOpen}>
-            <Icon name="chevron-down" size={13} />
-          </span>
+          <span>Mulai Sekarang</span>
         </button>
+      {:else}
+        <div class="model-dropdown" bind:this={dropdownEl}>
+          <button
+            type="button"
+            class="solid-pill-cta"
+            onclick={(e) => { e.stopPropagation(); dropdownOpen = !dropdownOpen; }}
+            aria-haspopup="menu"
+            aria-expanded={dropdownOpen}
+          >
+            <span>Model: {app.activeModel}</span>
+            <span class="chev" class:flipped={dropdownOpen}>
+              <Icon name="chevron-down" size={13} />
+            </span>
+          </button>
 
-        {#if dropdownOpen}
-          <div class="model-menu" role="menu">
-            {#if app.route === 'home'}
-              <div class="menu-section-head">Mulai Cepat</div>
-              <button class="menu-item" onclick={() => { dropdownOpen = false; app.navigate('studio', { action: 'camera' }); }}>
-                <div>
-                  <span class="mi-title">Aktifkan Penerjemah Kamera</span>
-                  <span class="mi-sub">Deteksi BISINDO &amp; ubah ke suara</span>
-                </div>
-                <Icon name="arrow-right" size={13} />
-              </button>
-              <button class="menu-item" onclick={() => { dropdownOpen = false; app.navigate('academy', { mode: 'quiz', autoStartQuiz: true }); }}>
-                <div>
-                  <span class="mi-title">Mulai Kuis 5 Soal</span>
-                  <span class="mi-sub">Uji hafalan tanpa contekan</span>
-                </div>
-                <Icon name="arrow-right" size={13} />
-              </button>
-              <button class="menu-item" onclick={() => { dropdownOpen = false; app.navigate('studio', { action: 'sim' }); }}>
-                <div>
-                  <span class="mi-title">Coba Tanpa Kamera</span>
-                  <span class="mi-sub">Simulasi 111 sampel holdout nyata</span>
-                </div>
-                <Icon name="arrow-right" size={13} />
-              </button>
-            {/if}
-
-            <div class="menu-section-head">Algoritma AI Aktif</div>
-            {#each MODELS as m}
-              <button
-                class="menu-item"
-                class:selected={app.activeModel === m.id}
-                role="menuitem"
-                onclick={() => selectModel(m.id)}
-              >
-                <div>
-                  <span class="mi-title">{m.name}</span>
-                  <span class="mi-sub">{m.desc}</span>
-                </div>
-                <span class="mi-dot" class:on={app.activeModel === m.id}></span>
-              </button>
-            {/each}
-          </div>
-        {/if}
-      </div>
+          {#if dropdownOpen}
+            <div class="model-menu" role="menu">
+              <div class="menu-section-head">Algoritma AI Aktif</div>
+              {#each MODELS as m}
+                <button
+                  type="button"
+                  class="menu-item"
+                  class:selected={app.activeModel === m.id}
+                  role="menuitem"
+                  onclick={() => selectModel(m.id)}
+                >
+                  <div>
+                    <span class="mi-title">{m.name}</span>
+                    <span class="mi-sub">{m.desc}</span>
+                  </div>
+                  <span class="mi-dot" class:on={app.activeModel === m.id}></span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
     </div>
   </div>
 </header>
@@ -153,159 +193,262 @@
     position: sticky;
     top: 0;
     z-index: 50;
-    height: var(--header-h);
-    background: var(--bg-canvas);
-    border-bottom: 1px solid var(--line);
+    min-height: var(--header-h);
+    background: var(--bg-header);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line-subtle);
+    animation: nav-enter 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes nav-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .masthead-inner {
     max-width: var(--container-max);
     margin: 0 auto;
-    height: 100%;
+    min-height: var(--header-h);
+    padding: 0 24px;
     display: flex;
-    align-items: stretch;
-    border-left: 1px solid var(--line);
-    border-right: 1px solid var(--line);
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
   }
 
-  .brand-cell {
+  .brand-btn {
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    padding: 0 22px;
+    padding: 6px 4px;
     border: none;
-    border-right: 1px solid var(--line);
     background: transparent;
     color: var(--ink);
     cursor: pointer;
     flex-shrink: 0;
-    transition: background var(--t-fast);
+    transition: opacity var(--t-fast) var(--ease);
   }
 
-  .brand-cell:hover { background: var(--bg-surface); }
+  .brand-btn:hover { opacity: 0.85; }
 
   .brand-mark {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
+    color: var(--ink-secondary);
     display: block;
   }
 
   .wordmark {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.025em;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--ink);
   }
 
   .primary-nav {
+    position: relative;
     display: flex;
-    align-items: stretch;
-    height: 100%;
+    align-items: center;
+    gap: 4px;
   }
 
-  .nav-tab {
+  /* Sliding Active Highlight Pill (shared layoutId equivalent) */
+  .nav-active-pill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--line);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 0;
+    transition:
+      transform 320ms cubic-bezier(0.22, 1.12, 0.36, 1),
+      width 320ms cubic-bezier(0.22, 1.12, 0.36, 1),
+      opacity 180ms ease;
+  }
+
+  :global([data-theme="light"]) .nav-active-pill {
+    background: rgba(9, 9, 11, 0.07);
+  }
+
+  .nav-active-pill.visible {
+    opacity: 1;
+  }
+
+  .nav-link {
     position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
-    padding: 0 18px;
-    border: none;
-    border-right: 1px solid var(--line);
+    padding: 6px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--ink-secondary);
     font-size: 13px;
-    font-weight: 400;
+    font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
-    transition: color var(--t-fast), background var(--t-fast);
+    transition:
+      color var(--t-fast) var(--ease),
+      transform 160ms var(--ease);
   }
 
-  .nav-tab:hover {
+  .nav-link:hover {
     color: var(--ink);
-    background: var(--bg-surface);
+    transform: translateY(-1px);
   }
 
-  .nav-tab.active {
+  .nav-link:active {
+    transform: scale(0.97);
+  }
+
+  .nav-link.active {
     color: var(--ink);
-    font-weight: 500;
-    background: var(--bg-surface);
-  }
-
-  .nav-tab.active::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 2px;
-    background: var(--accent);
-  }
-
-  .nav-spacer {
-    flex: 1;
-    min-width: 12px;
+    font-weight: 600;
   }
 
   .masthead-right {
     display: flex;
-    align-items: stretch;
-    border-left: 1px solid var(--line);
+    align-items: center;
+    gap: 8px;
     flex-shrink: 0;
   }
 
-  .icon-cell {
-    width: 46px;
+  .theme-toggle {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-pill);
     display: inline-grid;
     place-items: center;
-    border: none;
-    border-right: 1px solid var(--line);
-    background: transparent;
+    border: 1px solid var(--line);
+    background: var(--bg-surface);
     color: var(--ink-secondary);
     cursor: pointer;
-    transition: color var(--t-fast), background var(--t-fast);
+    overflow: hidden;
+    transition:
+      color var(--t-fast) var(--ease),
+      background var(--t-fast) var(--ease),
+      border-color var(--t-fast) var(--ease),
+      transform 180ms var(--ease);
   }
 
-  .icon-cell:hover {
+  .theme-toggle:hover {
     color: var(--ink);
-    background: var(--bg-surface);
+    border-color: var(--line-strong);
+    background: var(--bg-hover);
   }
 
-  .text-cell {
+  .theme-toggle:active {
+    transform: scale(0.92);
+  }
+
+  .theme-track {
+    position: relative;
+    width: 16px;
+    height: 16px;
+    display: block;
+  }
+
+  .theme-icon {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    transform: scale(0.45) rotate(-90deg);
+    transition:
+      transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms ease;
+  }
+
+  .theme-icon.icon-sun {
+    color: var(--accent);
+    transform: scale(0.45) rotate(90deg);
+  }
+
+  .theme-icon.visible {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  .ghost-pill {
     display: inline-flex;
     align-items: center;
-    padding: 0 16px;
-    border-right: 1px solid var(--line);
-    color: var(--ink-secondary);
-    font-size: 13px;
-    text-decoration: none;
-    transition: color var(--t-fast), background var(--t-fast);
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      border-color var(--t-fast) var(--ease),
+      background var(--t-fast) var(--ease),
+      transform 160ms var(--ease);
   }
 
-  .text-cell:hover {
-    color: var(--ink);
-    background: var(--bg-surface);
+  .ghost-pill:hover {
+    border-color: var(--line-ink);
+    background: var(--ghost-hover);
+    transform: translateY(-1px);
+  }
+
+  .ghost-pill:active {
+    transform: scale(0.97);
+  }
+
+  .ghost-pill.active {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--line-ink);
+    font-weight: 600;
   }
 
   .model-dropdown {
     position: relative;
-    display: flex;
-    align-items: stretch;
   }
 
-  .cta-cell {
+  .solid-pill-cta {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 18px;
+    gap: 7px;
+    height: 36px;
+    padding: 0 16px;
     border: none;
-    background: var(--ink);
-    color: var(--ink-inverse);
+    border-radius: var(--radius-pill);
+    background: var(--action-bg);
+    color: var(--action-ink);
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
-    transition: opacity var(--t-fast);
+    transition: background var(--t-fast) var(--ease), transform 180ms cubic-bezier(0.22, 1.2, 0.36, 1);
   }
 
-  .cta-cell:hover { opacity: 0.9; }
+  .solid-pill-cta:hover {
+    background: var(--action-bg-hover);
+    transform: scale(1.03);
+  }
+
+  .solid-pill-cta:active {
+    transform: scale(0.97);
+  }
 
   .chev {
     display: inline-flex;
@@ -316,21 +459,23 @@
 
   .model-menu {
     position: absolute;
-    top: calc(100% + 1px);
-    right: -1px;
-    width: 268px;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 280px;
     background: var(--bg-surface);
     border: 1px solid var(--line-strong);
+    border-radius: var(--radius-card);
     box-shadow: var(--shadow-popover);
+    overflow: hidden;
     z-index: 80;
   }
 
   .menu-section-head {
     padding: 9px 14px;
-    border-bottom: 1px solid var(--line);
-    background: var(--bg-canvas);
-    font-family: var(--font-mono);
-    font-size: 10px;
+    border-bottom: 1px solid var(--line-subtle);
+    background: var(--bg-nested);
+    font-size: 10.5px;
+    font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: var(--ink-muted);
@@ -344,60 +489,62 @@
     width: 100%;
     padding: 11px 14px;
     border: none;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--line-subtle);
     background: transparent;
     color: var(--ink);
     text-align: left;
     cursor: pointer;
-    transition: background var(--t-fast);
+    transition: background var(--t-fast) var(--ease);
   }
 
   .menu-item:last-child { border-bottom: none; }
-  .menu-item:hover { background: var(--bg-subtle); }
-  .menu-item.selected { background: var(--bg-canvas); }
+  .menu-item:hover { background: var(--bg-hover); }
+  .menu-item.selected { background: rgba(16, 185, 129, 0.06); }
 
   .mi-title {
     display: block;
     font-size: 13px;
     font-weight: 500;
+    color: var(--ink);
   }
 
   .mi-sub {
     display: block;
     font-size: 11.5px;
     color: var(--ink-muted);
-    margin-top: 1px;
+    margin-top: 2px;
   }
 
   .mi-dot {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     border: 1px solid var(--line-strong);
     flex-shrink: 0;
   }
 
   .mi-dot.on {
-    background: var(--accent);
-    border-color: var(--accent);
+    background: var(--ok);
+    border-color: var(--ok);
   }
 
-  @media (max-width: 820px) {
-    .masthead { height: auto; }
+  @media (prefers-reduced-motion: reduce) {
+    .masthead { animation: none; }
+    .nav-active-pill { transition: none; }
+  }
+
+  @media (max-width: 960px) {
     .masthead-inner {
       flex-wrap: wrap;
-      border-left: none;
-      border-right: none;
+      padding: 10px 16px;
+      gap: 10px;
     }
-    .brand-cell, .masthead-right { height: 48px; }
-    .masthead-right { margin-left: auto; }
     .primary-nav {
       order: 3;
       width: 100%;
-      height: 42px;
       overflow-x: auto;
-      border-top: 1px solid var(--line);
+      padding-top: 6px;
+      border-top: 1px solid var(--line-subtle);
     }
-    .nav-spacer { display: none; }
   }
 </style>

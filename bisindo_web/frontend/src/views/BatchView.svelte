@@ -4,6 +4,12 @@
   import { apiPredictBatch, apiTestSample, downloadCsv } from '../lib/api.js';
   import { detectImageFile } from '../lib/mediapipe.js';
   import Icon from '../components/Icon.svelte';
+  import PageHeader from '../components/PageHeader.svelte';
+  import ObsidianCard from '../components/ObsidianCard.svelte';
+  import GlareHover from '../components/GlareHover.svelte';
+  import ClickSpark from '../components/ClickSpark.svelte';
+  import CountUp from '../components/CountUp.svelte';
+  import { reveal } from '../lib/reveal.js';
 
   let dragging = $state(false);
   let busy = $state(false);
@@ -109,22 +115,26 @@
   }
 </script>
 
-<div in:fade={{ duration: 160 }}>
-  <div class="view-header rail-band">
-    <div>
-      <h1 class="view-title">Uji Massal Pengajar</h1>
-      <p class="view-lead">Nilai puluhan foto latihan siswa sekaligus, saring hasil yang meleset, dan unduh laporan CSV otomatis.</p>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-ink btn-sm" disabled={busy} onclick={runSimulation}>
-        <span>{busy ? 'Memproses...' : 'Simulasikan 12 Sampel'}</span>
-      </button>
+<div>
+  <PageHeader
+    eyebrow="Evaluasi Massal · POST /api/predict-batch"
+    title="Uji Massal Pengajar"
+    subtitle="Nilai puluhan foto latihan siswa sekaligus, saring hasil yang meleset secara otomatis, dan unduh laporan CSV."
+    background="dotgrid"
+    titleEffect="decrypted"
+  >
+    {#snippet actions()}
+      <ClickSpark sparkColor="#F59E0B" sparkRadius={18}>
+        <button class="btn btn-ink btn-sm" disabled={busy} onclick={runSimulation}>
+          <span>{busy ? 'Memproses...' : 'Simulasikan 12 Sampel'}</span>
+        </button>
+      </ClickSpark>
       <button class="btn btn-sm" disabled={rows.length === 0} onclick={exportCsv}>
         <Icon name="download" size={13} />
         <span>Ekspor CSV</span>
       </button>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
   <input
     bind:this={fileInputEl}
@@ -135,180 +145,271 @@
     onchange={(e) => { const f = e.target.files; runFiles(f); e.target.value = ''; }}
   />
 
+  <!-- Dropzone with Signature Prism Border strictly on Hover / Drag-Over -->
   <section class="upload-band rail-band">
-    <div
-      class="dropzone"
-      class:dragover={dragging}
-      role="button"
-      tabindex="0"
-      onclick={() => fileInputEl?.click()}
-      onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputEl?.click(); } }}
-      ondragover={(e) => { e.preventDefault(); dragging = true; }}
-      ondragleave={() => (dragging = false)}
-      ondrop={(e) => { e.preventDefault(); dragging = false; runFiles(e.dataTransfer.files); }}
-    >
-      <div class="dz-icon"><Icon name="upload" size={20} /></div>
-      <div class="dz-title">Seret &amp; lepas foto latihan BISINDO atau klik untuk memilih</div>
-      <div class="dz-sub">
-        Beri awalan huruf pada nama berkas (mis. <code>A_budi.jpg</code>, <code>C_siti.png</code>) agar akurasi dinilai otomatis.
+    <div class="dropzone-shell" class:prism-active={dragging}>
+      <div
+        class="dropzone"
+        class:dragover={dragging}
+        role="button"
+        tabindex="0"
+        onclick={() => fileInputEl?.click()}
+        onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputEl?.click(); } }}
+        ondragover={(e) => { e.preventDefault(); dragging = true; }}
+        ondragleave={() => (dragging = false)}
+        ondrop={(e) => { e.preventDefault(); dragging = false; runFiles(e.dataTransfer.files); }}
+      >
+        <div class="dz-icon"><Icon name="upload" size={20} /></div>
+        <div class="dz-title">Seret &amp; lepas foto latihan BISINDO atau klik untuk memilih</div>
+        <div class="dz-sub">
+          Beri awalan huruf pada nama berkas (mis. <code>A_budi.jpg</code>, <code>C_siti.png</code>) agar akurasi dinilai otomatis.
+        </div>
+        <span class="hand-note dz-hint">mendukung hingga 100 foto sekaligus</span>
       </div>
     </div>
   </section>
 
   {#if summary}
-    <section class="kpi-strip rail-band" in:fade={{ duration: 150 }}>
-      <div class="kpi-cell">
+    <section class="kpi-strip rail-band" in:fade={{ duration: 180 }}>
+      <GlareHover padding="20px 22px">
         <div class="label-xs">Total Diuji</div>
-        <div class="kpi-num">{summary.total}</div>
+        <div class="kpi-num tabular"><CountUp to={summary.total} decimals={0} delay={60} /></div>
         <div class="kpi-sub">Sampel diproses</div>
-      </div>
-      <div class="kpi-cell">
+      </GlareHover>
+      <GlareHover glareColor="rgba(16, 185, 129, 0.16)" padding="20px 22px">
         <div class="label-xs">Akurasi Kunci</div>
-        <div class="kpi-num">{summary.batch_accuracy !== null ? `${summary.batch_accuracy}%` : '—'}</div>
+        <div class="kpi-num tabular" style="color:var(--ok);">
+          {#if summary.batch_accuracy !== null}
+            <CountUp to={summary.batch_accuracy} decimals={1} suffix="%" delay={120} />
+          {:else}
+            —
+          {/if}
+        </div>
         <div class="kpi-sub">{summary.labeled_total ? `${summary.labeled_correct}/${summary.labeled_total} cocok kunci` : 'Tanpa label kunci'}</div>
-      </div>
-      <div class="kpi-cell">
+      </GlareHover>
+      <GlareHover padding="20px 22px">
         <div class="label-xs">Konsensus 3/3</div>
-        <div class="kpi-num">{summary.unanimous}/{summary.total}</div>
+        <div class="kpi-num tabular"><CountUp to={summary.unanimous} decimals={0} delay={180} />/{summary.total}</div>
         <div class="kpi-sub">KNN, SVM, RF sepakat</div>
-      </div>
-      <div class="kpi-cell">
+      </GlareHover>
+      <GlareHover padding="20px 22px">
         <div class="label-xs">Validasi Tangan</div>
-        <div class="kpi-num">{summary.valid_hands}/{summary.total}</div>
+        <div class="kpi-num tabular"><CountUp to={summary.valid_hands} decimals={0} delay={240} />/{summary.total}</div>
         <div class="kpi-sub">Sesuai aturan 1/2 tangan</div>
-      </div>
+      </GlareHover>
     </section>
   {/if}
 
-  <section class="table-band rail-band">
-    <div class="table-head">
-      <div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;">
-        <span style="font-size:15px;font-weight:500;">Rincian Prediksi</span>
-        {#if rows.length > 0}
-          <div class="tabs">
-            <button class="tab-btn" class:active={activeFilter === 'all'} onclick={() => (activeFilter = 'all')}>Semua ({rows.length})</button>
-            <button class="tab-btn" class:active={activeFilter === 'match'} onclick={() => (activeFilter = 'match')}>Benar ({matchCount})</button>
-            <button class="tab-btn" class:active={activeFilter === 'miss'} onclick={() => (activeFilter = 'miss')}>Meleset ({missCount})</button>
-            <button class="tab-btn" class:active={activeFilter === 'flag'} onclick={() => (activeFilter = 'flag')}>Perlu Cek ({flagCount})</button>
-          </div>
-        {/if}
+  <section class="table-band rail-band" use:reveal={{ delay: 60 }}>
+    <ObsidianCard mode="static" padding="0" className="table-card-overflow">
+      <div class="table-head">
+        <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+          <span style="font-size:15px;font-weight:600;letter-spacing:-0.015em;">Rincian Prediksi</span>
+          {#if rows.length > 0}
+            <div class="tabs">
+              <button class="tab-btn" class:active={activeFilter === 'all'} onclick={() => (activeFilter = 'all')}>Semua ({rows.length})</button>
+              <button class="tab-btn" class:active={activeFilter === 'match'} onclick={() => (activeFilter = 'match')}>Benar ({matchCount})</button>
+              <button class="tab-btn" class:active={activeFilter === 'miss'} onclick={() => (activeFilter = 'miss')}>Meleset ({missCount})</button>
+              <button class="tab-btn" class:active={activeFilter === 'flag'} onclick={() => (activeFilter = 'flag')}>Perlu Cek ({flagCount})</button>
+            </div>
+          {/if}
+        </div>
+        <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">{statusText}</span>
       </div>
-      <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">{statusText}</span>
-    </div>
 
-    <div class="table-scroll">
-      <table class="ledger-table">
-        <thead>
-          <tr>
-            <th>Berkas / Sampel</th>
-            <th>Asli</th>
-            <th>Prediksi</th>
-            <th>Keyakinan</th>
-            <th>KNN / SVM / RF</th>
-            <th>Tangan</th>
-            <th>OOD Guard</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#if filteredRows.length === 0}
+      <div class="table-scroll">
+        <table class="ledger-table">
+          <thead>
             <tr>
-              <td colspan="8" style="text-align:center;color:var(--ink-muted);padding:36px;">
-                {rows.length === 0
-                  ? 'Belum ada pengujian. Klik "Simulasikan 12 Sampel" atau unggah foto di atas.'
-                  : 'Tidak ada sampel pada filter ini.'}
-              </td>
+              <th>Berkas / Sampel</th>
+              <th>Asli</th>
+              <th>Prediksi</th>
+              <th>Keyakinan</th>
+              <th>KNN / SVM / RF</th>
+              <th>Tangan</th>
+              <th>OOD Guard</th>
+              <th>Status</th>
             </tr>
-          {:else}
-            {#each filteredRows as r}
-              {@const oodCls = r.ood_status === 'IN_DISTRIBUTION' ? 'tag-ok' : r.ood_status === 'BORDERLINE' ? 'tag-warn' : 'tag-err'}
+          </thead>
+          <tbody>
+            {#if filteredRows.length === 0}
               <tr>
-                <td class="mono">{r.filename}</td>
-                <td class="mono"><strong>{r.expected_label || '—'}</strong></td>
-                <td style="font-size:17px;font-weight:600;color:var(--accent);">{r.prediction}</td>
-                <td class="mono">{r.confidence.toFixed(1)}%</td>
-                <td class="mono">{r.knn} / {r.svm} / {r.rf}</td>
-                <td class="mono">
-                  <span class="tag {r.hand_valid ? 'tag-ok' : 'tag-warn'}">{r.detected_hands}/{r.expected_hands}</span>
-                </td>
-                <td><span class="tag {oodCls}">{r.ood_status}</span></td>
-                <td>
-                  {#if r.is_match === true}
-                    <span class="tag tag-ok">Benar</span>
-                  {:else if r.is_match === false}
-                    <span class="tag tag-err">Meleset</span>
+                <td colspan="8" class="batch-empty-cell">
+                  {#if rows.length === 0}
+                    <div class="batch-empty-wrap">
+                      <span class="batch-empty-main">Belum ada batch foto yang dievaluasi. Unggah foto latihan siswa pada area dropzone di atas.</span>
+                      <span class="batch-empty-hint">Atau klik <strong>Simulasikan 12 Sampel</strong> di kanan atas untuk menguji langsung dengan data nyata.</span>
+                    </div>
                   {:else}
-                    <span class="tag">Tanpa Label</span>
+                    Tidak ada sampel pada filter ini.
                   {/if}
                 </td>
               </tr>
-            {/each}
-          {/if}
-        </tbody>
-      </table>
-    </div>
+            {:else}
+              {#each filteredRows as r}
+                {@const oodCls = r.ood_status === 'IN_DISTRIBUTION' ? 'tag-ok' : r.ood_status === 'BORDERLINE' ? 'tag-warn' : 'tag-err'}
+                <tr>
+                  <td class="mono">{r.filename}</td>
+                  <td class="mono"><strong>{r.expected_label || '—'}</strong></td>
+                  <td style="font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--accent-text);">{r.prediction}</td>
+                  <td class="mono">{r.confidence.toFixed(1)}%</td>
+                  <td class="mono">{r.knn} / {r.svm} / {r.rf}</td>
+                  <td class="mono">
+                    <span class="tag {r.hand_valid ? 'tag-ok' : 'tag-warn'}">{r.detected_hands}/{r.expected_hands}</span>
+                  </td>
+                  <td><span class="tag {oodCls}">{r.ood_status}</span></td>
+                  <td>
+                    {#if r.is_match === true}
+                      <span class="tag tag-ok">Benar</span>
+                    {:else if r.is_match === false}
+                      <span class="tag tag-err">Meleset</span>
+                    {:else}
+                      <span class="tag">Tanpa Label</span>
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            {/if}
+          </tbody>
+        </table>
+      </div>
+    </ObsidianCard>
   </section>
 </div>
 
 <style>
   .upload-band {
-    padding: 28px 36px;
-    background: var(--bg-surface);
+    margin-bottom: 20px;
+  }
+
+  .dropzone-shell {
+    padding: 1.5px;
+    border-radius: calc(var(--radius-card) + 1.5px);
+    background: transparent;
+    transition: background 220ms var(--ease), box-shadow 220ms var(--ease);
+  }
+
+  .dropzone-shell:hover,
+  .dropzone-shell.prism-active {
+    background: linear-gradient(
+      var(--prism-angle, 90deg),
+      #4F46E5 0%,
+      #9333EA 26%,
+      #F59E0B 52%,
+      #38BDF8 78%,
+      #4F46E5 100%
+    );
+    background-size: 220% 220%;
+    animation: global-prism-spin 6s linear infinite;
+    box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.85);
   }
 
   .dropzone {
-    border: 1px dashed var(--line-strong);
-    background: var(--bg-canvas);
-    padding: 40px 24px;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius-card);
+    background: var(--bg-surface);
+    padding: 38px 24px;
     text-align: center;
     cursor: pointer;
-    transition: border-color var(--t-fast), background var(--t-fast);
+    box-shadow: var(--shadow-card);
+    transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
   }
 
-  .dropzone:hover,
-  .dropzone.dragover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
+  :global([data-theme="light"]) .dropzone {
+    border-color: rgba(9, 9, 11, 0.18);
+  }
+
+  .dropzone-shell:hover .dropzone,
+  .dropzone-shell.prism-active .dropzone {
+    border-color: transparent;
+    background: var(--bg-nested);
   }
 
   .dz-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-nested);
+    border: 1px solid var(--line);
     display: inline-grid;
     place-items: center;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
     color: var(--ink);
   }
 
   .dz-title {
-    font-size: 14.5px;
-    font-weight: 500;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     margin-bottom: 6px;
+    color: var(--ink);
   }
 
   .dz-sub {
-    font-size: 12.5px;
-    color: var(--ink-muted);
-    max-width: 500px;
+    font-size: 13px;
+    color: var(--ink-secondary);
+    max-width: 520px;
     margin: 0 auto;
   }
 
+  .dz-hint {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 16px;
+    color: var(--ink-muted);
+  }
+
   .table-band {
-    background: var(--bg-surface);
+    padding-bottom: 36px;
+  }
+
+  :global(.table-card-overflow) {
+    overflow: hidden;
   }
 
   .table-head {
-    padding: 18px 36px;
+    padding: 18px 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 12px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--line-subtle);
+  }
+
+  .batch-empty-cell {
+    text-align: center;
+    padding: 36px 24px !important;
+  }
+
+  .batch-empty-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .batch-empty-main {
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  .batch-empty-hint {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dropzone-shell:hover,
+    .dropzone-shell.prism-active {
+      animation: none;
+    }
   }
 
   @media (max-width: 720px) {
-    .upload-band, .table-head {
-      padding-left: 20px;
-      padding-right: 20px;
+    .table-head {
+      padding: 16px;
     }
   }
 </style>

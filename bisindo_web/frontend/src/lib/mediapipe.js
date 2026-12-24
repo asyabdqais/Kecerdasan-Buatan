@@ -7,6 +7,21 @@ export const HAND_CONNECTIONS = [
   [0, 17],
 ];
 
+// Pemetaan segmen tulang MediaPipe ke kelompok jari XAI
+export const FINGER_BONE_GROUPS = {
+  ibu_jari: [[0, 1], [1, 2], [2, 3], [3, 4]],
+  telunjuk: [[5, 6], [6, 7], [7, 8]],
+  jari_tengah: [[9, 10], [10, 11], [11, 12]],
+  jari_manis: [[13, 14], [14, 15], [15, 16]],
+  kelingking: [[17, 18], [18, 19], [19, 20]],
+};
+
+export const XAI_STATUS_COLORS = {
+  optimal: '#10B981', // Emerald
+  warning: '#F59E0B', // Warm Amber
+  error: '#EF4444',   // Coral Red
+};
+
 let videoLandmarker = null;
 let imageLandmarker = null;
 let loadingPromise = { VIDEO: null, IMAGE: null };
@@ -45,6 +60,117 @@ export function extractFeatures128(multiHandLandmarks) {
     wristDiff = [0, 0];
   }
   return [...h1.flat, ...h2Flat, ...wristDiff];
+}
+
+/**
+ * Mengambil skor keyakinan deteksi tangan MediaPipe (0..1) dari res.handedness.
+ * Mengembalikan nilai minimum antar tangan yang terdeteksi untuk pre-check kualitas input.
+ */
+export function getHandDetectionConfidence(res) {
+  const handedness = res?.handedness;
+  if (!Array.isArray(handedness) || handedness.length === 0) return null;
+  const scores = handedness
+    .map((list) => (Array.isArray(list) && list[0] ? Number(list[0].score) : null))
+    .filter((v) => typeof v === 'number' && !Number.isNaN(v));
+  if (scores.length === 0) return null;
+  return Math.min(...scores);
+}
+
+/**
+ * Pre-check kualitas framing & pencahayaan kamera di sisi client sebelum mengirim ke FastAPI:
+ * 1. Edge Clipping: ada landmark < 0.03 atau > 0.97
+ * 2. Distance / Scale: tinggi bounding-box tangan < 0.14
+ * 3. Low Light / Confidence: skor MediaPipe < 0.65
+ */
+export function checkCameraFraming(hands, handConfidence = null) {
+  if (!Array.isArray(hands) || hands.length === 0) return null;
+
+  let clipped = false;
+  let minBboxH = Infinity;
+
+  for (const landmarks of hands) {
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const lm of landmarks) {
+      if (lm.x < 0.03 || lm.x > 0.97 || lm.y < 0.03 || lm.y > 0.97) {
+        clipped = true;
+      }
+      if (lm.y < minY) minY = lm.y;
+      if (lm.y > maxY) maxY = lm.y;
+    }
+    const h = maxY - minY;
+    if (h < minBboxH) minBboxH = h;
+  }
+
+  if (clipped) {
+    return {
+      code: 'edge_clipping',
+      message: 'Tangan terlalu dekat tepi kamera',
+      tone: 'warn',
+    };
+  }
+  if (minBboxH < 0.14) {
+    return {
+      code: 'too_far',
+      message: 'Dekatkan tangan sedikit ke kamera',
+      tone: 'warn',
+    };
+  }
+  if (handConfidence !== null && handConfidence < 0.65) {
+    return {
+      code: 'low_light',
+      message: `Cahaya redup (${Math.round(handConfidence * 100)}%) — arahkan ke sumber cahaya`,
+      tone: 'warn',
+    };
+  }
+  return null;
+}
+
+/**
+ * Interpolasi halus antar dua vektor medoid 128-D untuk BISINDO Sign Sequence Player.
+ * Menggunakan smoothstep easing dan penanganan halus saat transisi 1-tangan ↔ 2-tangan.
+ */
+export function interpolateFeatures128(vecA, vecB, rawT) {
+  if (!vecA || vecA.length !== 128) return vecB || null;
+  if (!vecB || vecB.length !== 128) return vecA;
+  const t = Math.max(0, Math.min(1, rawT));
+  const e = t * t * (3 - 2 * t); // smoothstep
+
+  let eA2 = 0;
+  let eB2 = 0;
+  for (let i = 63; i < 126; i++) {
+    eA2 += Math.abs(vecA[i]);
+    eB2 += Math.abs(vecB[i]);
+  }
+  const aTwo = eA2 > 1e-4;
+  const bTwo = eB2 > 1e-4;
+
+  const out = new Array(128);
+  for (let i = 0; i < 63; i++) {
+    out[i] = vecA[i] + (vecB[i] - vecA[i]) * e;
+  }
+  if (aTwo && bTwo) {
+    for (let i = 63; i < 128; i++) {
+      out[i] = vecA[i] + (vecB[i] - vecA[i]) * e;
+    }
+  } else if (!aTwo && bTwo) {
+    const scaleIn = Math.max(0.001, e);
+    for (let i = 63; i < 126; i++) out[i] = vecB[i] * scaleIn;
+    out[126] = vecB[126];
+    out[127] = vecB[127];
+  } else if (aTwo && !bTwo) {
+    const scaleOut = Math.max(0, 1 - e);
+    if (scaleOut < 0.04) {
+      for (let i = 63; i < 128; i++) out[i] = 0;
+    } else {
+      for (let i = 63; i < 126; i++) out[i] = vecA[i] * scaleOut;
+      out[126] = vecA[126];
+      out[127] = vecA[127];
+    }
+  } else {
+    for (let i = 63; i < 128; i++) out[i] = 0;
+  }
+  return out;
 }
 
 export async function ensureMediaPipe(mode = 'VIDEO', onStatus = null) {
@@ -86,10 +212,39 @@ export async function ensureMediaPipe(mode = 'VIDEO', onStatus = null) {
   return loadingPromise[mode];
 }
 
-export function drawMediaPipeSkeleton(ctx, width, height, hands, mirror = false) {
+function buildXaiColorMaps(xaiFingers) {
+  const edgeColors = new Map();
+  const jointColors = new Map();
+  if (!Array.isArray(xaiFingers) || xaiFingers.length === 0) {
+    return { edgeColors, jointColors };
+  }
+  for (const f of xaiFingers) {
+    const color = XAI_STATUS_COLORS[f.status] || '#F4F4F5';
+    const bones = FINGER_BONE_GROUPS[f.group] || [];
+    for (const [a, b] of bones) {
+      edgeColors.set(`${a}-${b}`, color);
+    }
+    const lmIds = Array.isArray(f.landmarks) ? f.landmarks : [];
+    for (const id of lmIds) {
+      jointColors.set(id, color);
+    }
+  }
+  return { edgeColors, jointColors };
+}
+
+/**
+ * Menggambar kerangka tangan MediaPipe di atas canvas kamera.
+ * Jika `options.showXai` aktif dan `options.xaiFingers` tersedia, tiap rantai jari
+ * diwarnai secara dinamis (Emerald = optimal, Amber = warning, Coral = error).
+ */
+export function drawMediaPipeSkeleton(ctx, width, height, hands, mirror = false, options = {}) {
+  const { showXai = false, xaiFingers = null } = options || {};
+  const useXai = Boolean(showXai && Array.isArray(xaiFingers) && xaiFingers.length > 0);
+  const { edgeColors, jointColors } = useXai ? buildXaiColorMaps(xaiFingers) : { edgeColors: new Map(), jointColors: new Map() };
+
   const palette = [
-    { bone: '#FAF9F5', joint: '#FFFFFF', ring: '#141413' },
-    { bone: '#FA500F', joint: '#FAF9F5', ring: '#141413' },
+    { bone: '#F4F4F5', joint: '#FFFFFF', ring: '#09090B' },
+    { bone: '#10B981', joint: '#F4F4F5', ring: '#09090B' },
   ];
 
   hands.forEach((landmarks, hIdx) => {
@@ -100,11 +255,13 @@ export function drawMediaPipeSkeleton(ctx, width, height, hands, mirror = false)
     }));
 
     ctx.save();
-    ctx.strokeStyle = pal.bone;
-    ctx.lineWidth = Math.max(2.2, width / 300);
     ctx.lineCap = 'round';
+    const baseLine = Math.max(2.4, width / 290);
 
     for (const [a, b] of HAND_CONNECTIONS) {
+      const xaiCol = useXai ? edgeColors.get(`${a}-${b}`) : null;
+      ctx.strokeStyle = xaiCol || (useXai ? 'rgba(244, 244, 245, 0.48)' : pal.bone);
+      ctx.lineWidth = xaiCol ? baseLine * 1.18 : baseLine;
       ctx.beginPath();
       ctx.moveTo(pts[a].x, pts[a].y);
       ctx.lineTo(pts[b].x, pts[b].y);
@@ -112,10 +269,11 @@ export function drawMediaPipeSkeleton(ctx, width, height, hands, mirror = false)
     }
 
     pts.forEach((p, idx) => {
-      const r = idx === 0 ? 5 : [4, 8, 12, 16, 20].includes(idx) ? 4 : 2.6;
+      const r = idx === 0 ? 5.2 : [4, 8, 12, 16, 20].includes(idx) ? 4.4 : 2.8;
+      const xaiJoint = useXai ? jointColors.get(idx) : null;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = idx === 0 ? '#FFAF00' : pal.joint;
+      ctx.fillStyle = idx === 0 ? '#F59E0B' : (xaiJoint || pal.joint);
       ctx.fill();
       ctx.lineWidth = 1.4;
       ctx.strokeStyle = pal.ring;
@@ -125,17 +283,150 @@ export function drawMediaPipeSkeleton(ctx, width, height, hands, mirror = false)
   });
 }
 
+/**
+ * Menggambar panduan Ghost Pose (centroid huruf target A–L) semi-transparan di atas canvas kamera.
+ * Jika tangan pengguna terdeteksi, Ghost Pose otomatis disejajarkan ke posisi pergelangan & skala
+ * tangan pengguna; jika belum ada tangan, diletakkan di tengah layar sebagai panduan posisi awal.
+ */
+export function drawGhostPoseOverlay(ctx, width, height, ghostLandmarks, liveHands = [], mirror = false, letterLabel = '') {
+  if (!ghostLandmarks || !Array.isArray(ghostLandmarks.hand1) || ghostLandmarks.hand1.length !== 21) return;
+
+  const sortedLive = Array.isArray(liveHands) && liveHands.length > 0
+    ? [...liveHands].sort((a, b) => a[0].x - b[0].x).slice(0, 2)
+    : [];
+
+  let anchor1X = 0.5;
+  let anchor1Y = 0.66;
+  let scale1 = 0.24;
+  let avgScale = 0.24;
+
+  const isTwoHandGhost = ghostLandmarks.hands >= 2 && Array.isArray(ghostLandmarks.hand2);
+  const dx = Number(ghostLandmarks.wrist_diff?.dx || 0);
+  const dy = Number(ghostLandmarks.wrist_diff?.dy || 0);
+
+  if (sortedLive.length > 0) {
+    const h1Norm = normalizeSingleHand(sortedLive[0]);
+    anchor1X = h1Norm.wrist[0];
+    anchor1Y = h1Norm.wrist[1];
+    scale1 = Math.max(0.08, Math.min(0.45, h1Norm.scale));
+    if (sortedLive.length >= 2) {
+      const h2Norm = normalizeSingleHand(sortedLive[1]);
+      avgScale = Math.max(0.08, Math.min(0.45, (h1Norm.scale + h2Norm.scale) / 2));
+    } else {
+      avgScale = scale1;
+    }
+  } else if (isTwoHandGhost) {
+    scale1 = 0.22;
+    avgScale = 0.22;
+    anchor1X = 0.5 - (dx * avgScale) / 2;
+    anchor1Y = 0.66 - (dy * avgScale) / 2;
+  }
+
+  const mapNormToScreen = (lmList, wx, wy, sc) =>
+    lmList.map((lm) => {
+      const rawX = wx + lm.x * sc;
+      const rawY = wy + lm.y * sc;
+      return {
+        x: (mirror ? 1 - rawX : rawX) * width,
+        y: rawY * height,
+      };
+    });
+
+  const drawSingleGhost = (pts, strokeCol, glowCol) => {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Soft cyan-white translucent aura
+    ctx.strokeStyle = glowCol;
+    ctx.lineWidth = Math.max(6, width / 115);
+    for (const [a, b] of HAND_CONNECTIONS) {
+      ctx.beginPath();
+      ctx.moveTo(pts[a].x, pts[a].y);
+      ctx.lineTo(pts[b].x, pts[b].y);
+      ctx.stroke();
+    }
+
+    // Crisp dashed core bones
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = Math.max(2, width / 310);
+    for (const [a, b] of HAND_CONNECTIONS) {
+      ctx.beginPath();
+      ctx.moveTo(pts[a].x, pts[a].y);
+      ctx.lineTo(pts[b].x, pts[b].y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Hollow luminous joint guides
+    pts.forEach((p, idx) => {
+      const isTip = [4, 8, 12, 16, 20].includes(idx);
+      const r = idx === 0 ? 5.5 : isTip ? 4.6 : 2.6;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = isTip ? 'rgba(56, 189, 248, 0.35)' : 'rgba(244, 244, 245, 0.14)';
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    });
+    ctx.restore();
+  };
+
+  const s1 = mapNormToScreen(ghostLandmarks.hand1, anchor1X, anchor1Y, scale1);
+  drawSingleGhost(s1, 'rgba(56, 189, 248, 0.82)', 'rgba(56, 189, 248, 0.16)');
+
+  if (isTwoHandGhost) {
+    const anchor2X = anchor1X + dx * avgScale;
+    const anchor2Y = anchor1Y + dy * avgScale;
+    const s2 = mapNormToScreen(ghostLandmarks.hand2, anchor2X, anchor2Y, avgScale);
+    drawSingleGhost(s2, 'rgba(244, 244, 245, 0.72)', 'rgba(244, 244, 245, 0.12)');
+
+    // Dashed relation bridge between wrists
+    ctx.save();
+    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(s1[0].x, s1[0].y);
+    ctx.lineTo(s2[0].x, s2[0].y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Subtle corner pill caption on canvas
+  if (letterLabel) {
+    ctx.save();
+    const label = `GHOST POSE · ${letterLabel} (${ghostLandmarks.hands}T)`;
+    ctx.font = `600 ${Math.max(10.5, Math.round(width / 62))}px "Geist Mono", monospace`;
+    const tw = ctx.measureText(label).width;
+    const bx = 14;
+    const by = 14;
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.74)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, tw + 20, 26, 999);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#38BDF8';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + 10, by + 13.5);
+    ctx.restore();
+  }
+}
+
 export function drawSkeletonFrom128(canvas, feat128, { subtitle = '', light = false } = {}) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
   const H = canvas.height;
 
-  ctx.fillStyle = light ? '#FAF9F5' : '#141413';
+  ctx.fillStyle = light ? '#FAFAFA' : '#0B0B0E';
   ctx.fillRect(0, 0, W, H);
 
-  // Delicate architectural grid
-  ctx.strokeStyle = light ? 'rgba(22, 22, 21, 0.045)' : 'rgba(250, 249, 245, 0.05)';
+  ctx.strokeStyle = light ? 'rgba(9, 9, 11, 0.045)' : 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = 1;
   const step = Math.max(24, Math.round(W / 16));
   for (let x = step; x < W; x += step) {
@@ -146,7 +437,7 @@ export function drawSkeletonFrom128(canvas, feat128, { subtitle = '', light = fa
   }
 
   if (W >= 400) {
-    ctx.strokeStyle = light ? 'rgba(22, 22, 21, 0.16)' : 'rgba(250, 249, 245, 0.2)';
+    ctx.strokeStyle = light ? 'rgba(9, 9, 11, 0.14)' : 'rgba(255, 255, 255, 0.14)';
     const m = 16;
     const len = 9;
     const corners = [
@@ -226,19 +517,19 @@ export function drawSkeletonFrom128(canvas, feat128, { subtitle = '', light = fa
       const r = i === 0 ? Math.max(3.2, W / 135) : [4, 8, 12, 16, 20].includes(i) ? Math.max(2.6, W / 160) : Math.max(1.8, W / 240);
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = i === 0 ? '#FFAF00' : (light ? '#161615' : '#FAF9F5');
+      ctx.fillStyle = i === 0 ? '#F59E0B' : (light ? '#09090B' : '#F4F4F5');
       ctx.fill();
     });
     ctx.restore();
     return sPts;
   };
 
-  const s1 = drawWorldHand(hand1World, light ? '#161615' : '#EAE8E0');
+  const s1 = drawWorldHand(hand1World, light ? '#09090B' : '#E4E4E7');
   if (hand2World) {
-    const s2 = drawWorldHand(hand2World, '#FA500F');
+    const s2 = drawWorldHand(hand2World, '#10B981');
     ctx.save();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(255, 175, 0, 0.7)';
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.72)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(s1[0].x, s1[0].y);
@@ -248,13 +539,13 @@ export function drawSkeletonFrom128(canvas, feat128, { subtitle = '', light = fa
   }
 
   if (subtitle) {
-    ctx.fillStyle = light ? 'rgba(22, 22, 21, 0.55)' : 'rgba(250, 249, 245, 0.62)';
+    ctx.fillStyle = light ? 'rgba(9, 9, 11, 0.52)' : 'rgba(244, 244, 245, 0.55)';
     ctx.font = `500 ${Math.max(10.5, Math.round(W / 54))}px "Geist Mono", monospace`;
     ctx.fillText(subtitle, 18, H - 16);
   }
 }
 
-export async function detectImageFile(file, targetCanvas = null) {
+export async function detectImageFile(file, targetCanvas = null, options = {}) {
   const landmarker = await ensureMediaPipe('IMAGE');
   const imgUrl = URL.createObjectURL(file);
   const img = new Image();
@@ -266,16 +557,17 @@ export async function detectImageFile(file, targetCanvas = null) {
 
   const res = landmarker.detect(img);
   const hands = res.landmarks || [];
+  const handConfidence = getHandDetectionConfidence(res);
 
   if (targetCanvas) {
     targetCanvas.width = img.naturalWidth || 800;
     targetCanvas.height = img.naturalHeight || 600;
     const ctx = targetCanvas.getContext('2d');
     ctx.drawImage(img, 0, 0, targetCanvas.width, targetCanvas.height);
-    if (hands.length > 0) drawMediaPipeSkeleton(ctx, targetCanvas.width, targetCanvas.height, hands, false);
+    if (hands.length > 0) drawMediaPipeSkeleton(ctx, targetCanvas.width, targetCanvas.height, hands, false, options);
   }
   URL.revokeObjectURL(imgUrl);
 
-  if (hands.length === 0) return { hands: 0, features: null };
-  return { hands: hands.length, features: extractFeatures128(hands) };
+  if (hands.length === 0) return { hands: 0, features: null, handConfidence: null };
+  return { hands: hands.length, features: extractFeatures128(hands), handConfidence, rawHands: hands };
 }

@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.eval_cache.json
+frontend/node_modules/
+node_modules/
+.git/
+*.local
+*.log
+run_studio.bat
+DESIGN.md

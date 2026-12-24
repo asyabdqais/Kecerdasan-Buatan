@@ -1,7 +1,8 @@
 """Modul ekstraksi fitur koordinat sendi tangan BISINDO berbasis MediaPipe Hands."""
 
-from typing import Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
+import pandas as pd
 
 # Daftar 11 kelas huruf BISINDO statis (tanpa J karena J bersifat dinamis)
 CLASSES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "K", "L"]
@@ -14,6 +15,98 @@ FEATURE_DIM = HAND_FEATURE_DIM * 2 + 2  # 128 fitur: 2x63 + (dx, dy)
 FEATURE_COLUMNS = [f"f{i}" for i in range(FEATURE_DIM)]
 CSV_COLUMNS = ["label"] + FEATURE_COLUMNS
 
+# Kandidat kolom pengelompokan subjek/signer untuk Leave-One-Subject-Out (LOSO) CV
+SUBJECT_COLUMN_CANDIDATES: Tuple[str, ...] = (
+    "subject_id",
+    "signer",
+    "signer_id",
+    "person",
+    "person_id",
+    "respondent",
+    "user_id",
+    "participant",
+)
+SOURCE_COLUMN_CANDIDATES: Tuple[str, ...] = (
+    "source",
+    "filename",
+    "file",
+    "image",
+    "filepath",
+)
+
+# Pemetaan terstruktur 5 kelompok anatomis jari ke indeks landmark MediaPipe (0..20)
+FINGER_GROUPS_STRUCTURED: List[Dict[str, Any]] = [
+    {
+        "group": "ibu_jari",
+        "label": "Ibu Jari",
+        "landmarks": [1, 2, 3, 4],
+        "tip_fix": "Sesuaikan bukaan dan sudut tekuk ibu jari terhadap telapak.",
+    },
+    {
+        "group": "telunjuk",
+        "label": "Telunjuk",
+        "landmarks": [5, 6, 7, 8],
+        "tip_fix": "Luruskan atau arahkan ujung jari telunjuk sejajar bidang kamera.",
+    },
+    {
+        "group": "jari_tengah",
+        "label": "Jari Tengah",
+        "landmarks": [9, 10, 11, 12],
+        "tip_fix": "Rapikan posisi jari tengah agar tidak menutupi sendi lain.",
+    },
+    {
+        "group": "jari_manis",
+        "label": "Jari Manis",
+        "landmarks": [13, 14, 15, 16],
+        "tip_fix": "Sejajarkan tekukan jari manis dengan kontur huruf target.",
+    },
+    {
+        "group": "kelingking",
+        "label": "Kelingking",
+        "landmarks": [17, 18, 19, 20],
+        "tip_fix": "Perhatikan elevasi atau lipatan jari kelingking di tepi tangan.",
+    },
+]
+
+
+def detect_subject_groups(df: pd.DataFrame) -> Tuple[Optional[np.ndarray], Optional[str]]:
+    """Mendeteksi kolom ID subjek/signer nyata pada dataframe tanpa memalsukan grup.
+
+    Mengembalikan (groups_array, source_column_name) jika ditemukan >= 2 subjek valid,
+    atau (None, None) jika dataset tidak memiliki kolom subjek/signer.
+    """
+    lower_map = {str(col).strip().lower(): str(col) for col in df.columns}
+
+    # 1. Cek kolom subjek eksplisit (subject_id, signer, person, respondent, user_id, dll.)
+    for cand in SUBJECT_COLUMN_CANDIDATES:
+        col_name = lower_map.get(cand)
+        if col_name is not None:
+            raw = df[col_name].dropna().astype(str).str.strip()
+            if len(raw) == len(df):
+                unique_vals = [v for v in raw.unique() if v]
+                if 2 <= len(unique_vals) < len(df):
+                    return raw.to_numpy(dtype=str), col_name
+
+    # 2. Cek prefix subjek pada kolom filename/source (mis. "subj01/A_001.jpg" atau "s1_A_01.jpg")
+    class_set = set(CLASSES)
+    for cand in SOURCE_COLUMN_CANDIDATES:
+        col_name = lower_map.get(cand)
+        if col_name is not None:
+            raw = df[col_name].dropna().astype(str).str.strip()
+            if len(raw) == len(df):
+                extracted = []
+                for item in raw:
+                    norm = item.replace("\\", "/")
+                    parts = [p for p in norm.split("/") if p]
+                    token = parts[0] if len(parts) > 1 else parts[0].split("_")[0].split("-")[0]
+                    extracted.append(token.strip())
+                uniq = {t for t in extracted if t}
+                # Pastikan prefix bukan sekadar nama kelas huruf (A..L) dan memiliki >= 2 subjek
+                if 2 <= len(uniq) < len(df) and not uniq.issubset(class_set):
+                    return np.asarray(extracted, dtype=str), f"{col_name} (prefix)"
+
+    return None, None
+
 
 def create_hands(
     static_image_mode: bool = False,
@@ -24,7 +117,6 @@ def create_hands(
     """Membuat objek MediaPipe Hands menggunakan API legacy mp.solutions.hands."""
     import mediapipe as mp
 
-    # Gunakan API legacy mp.solutions.hands sesuai spesifikasi
     return mp.solutions.hands.Hands(
         static_image_mode=static_image_mode,
         max_num_hands=max_num_hands,
