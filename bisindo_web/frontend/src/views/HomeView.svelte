@@ -9,6 +9,7 @@
   import SpotlightCard from '../components/SpotlightCard.svelte';
   import BlurText from '../components/BlurText.svelte';
   import CountUp from '../components/CountUp.svelte';
+  import BalloonPopGame from '../components/BalloonPopGame.svelte';
   import ContributorsSection from '../components/ContributorsSection.svelte';
   import { reveal } from '../lib/reveal.js';
 
@@ -201,6 +202,8 @@
       app.navigate('academy', { mode: 'quiz', autoStartQuiz: true });
     } else if (lower.includes('latih') || lower.includes('akademi')) {
       app.navigate('academy', { mode: 'practice', letter: selectedLetter });
+    } else if (lower.includes('balon') || lower.includes('game') || lower.includes('main')) {
+      document.getElementById('balloon-game')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (lower.includes('teks') || lower.includes('tulis') || lower.includes('sign')) {
       app.navigate('studio', { action: 'text2sign' });
     } else if (lower.includes('simulasi') || lower.includes('sim')) {
@@ -419,6 +422,13 @@
             <button
               class="quick-pill chip-enter"
               style="--chip-delay: 730ms;"
+              onclick={() => document.getElementById('balloon-game')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              Pecahkan Balon
+            </button>
+            <button
+              class="quick-pill chip-enter"
+              style="--chip-delay: 790ms;"
               onclick={() => app.navigate('pca')}
             >
               Peta PCA 2D
@@ -721,6 +731,9 @@
       11 Huruf Statis (A–L) · MediaPipe 21-Sendi · 4-Model Meta-Ensemble
     </span>
   </footer>
+
+  <!-- ==================== FULL-BLEED FOOTER BALLPIT — PECAHKAN BALON BISINDO ==================== -->
+  <BalloonPopGame />
 </div>
 
 <style>
@@ -1835,7 +1848,7 @@
   .home-foot {
     max-width: var(--container-max);
     margin: 28px auto 0 auto;
-    padding: 20px 28px 36px 28px;
+    padding: 20px 28px 12px 28px;
     border-top: 1px solid var(--line-subtle);
     display: flex;
     justify-content: space-between;

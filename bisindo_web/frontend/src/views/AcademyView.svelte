@@ -19,9 +19,10 @@
   import TiltedCard from '../components/TiltedCard.svelte';
   import StarBorder from '../components/StarBorder.svelte';
   import SplitText from '../components/SplitText.svelte';
+  import SpeedGuessGame from '../components/SpeedGuessGame.svelte';
   import { reveal } from '../lib/reveal.js';
 
-  let mode = $state('practice'); // 'practice' | 'pairs' | 'quiz'
+  let mode = $state('practice'); // 'practice' | 'pairs' | 'quiz' | 'speed'
   let selectedLetter = $state('A');
   let selectedPairIdx = $state(0);
   let pairSlot = $state(0); // 0 = pair[0], 1 = pair[1]
@@ -102,6 +103,8 @@
       mode = 'quiz';
       if (launch.autoStartQuiz) startQuiz('letters');
       else quizPhase = 'ready';
+    } else if (launch.mode === 'speed') {
+      mode = 'speed';
     } else if (launch.mode === 'pairs') {
       mode = 'pairs';
       if (activePair) {
@@ -484,16 +487,21 @@
     {#snippet actions()}
       <div class="tabs" role="tablist">
         <button class="tab-btn" class:active={mode === 'practice'} onclick={() => switchMode('practice')}>Latihan Terbimbing</button>
-        <button class="tab-btn" class:active={mode === 'pairs'} onclick={() => switchMode('pairs')}>Fokus Huruf Rawan Tertukar</button>
+        <button class="tab-btn" class:active={mode === 'pairs'} onclick={() => switchMode('pairs')}>Fokus Rawan Tertukar</button>
         <button class="tab-btn" class:active={mode === 'quiz'} onclick={() => switchMode('quiz')}>Kuis &amp; Eja Kata</button>
+        <button class="tab-btn" class:active={mode === 'speed'} onclick={() => switchMode('speed')}>Tebak Kilat 30s</button>
       </div>
     {/snippet}
   </PageHeader>
 
   <input bind:this={fileInputEl} type="file" accept="image/*" hidden onchange={handlePhotoUpload} />
 
+  <!-- ==================== MODE TEBAK KILAT 30s ==================== -->
+  {#if mode === 'speed'}
+    <SpeedGuessGame onPracticeLetter={(ltr) => practiceLetterFromSummary(ltr)} />
+
   <!-- ==================== MODE KUIS: READY SCREEN ==================== -->
-  {#if mode === 'quiz' && quizPhase === 'ready'}
+  {:else if mode === 'quiz' && quizPhase === 'ready'}
     <section class="rail-band" in:fade={{ duration: 150 }}>
       <ObsidianCard mode="interactive" prism={true} padding="56px 32px" className="quiz-center-card">
         <span class="label-xs" style="color:var(--accent-text);">Kuis Hafalan &amp; Eja Kata · VALID_WORDS</span>
