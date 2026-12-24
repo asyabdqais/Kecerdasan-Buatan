@@ -361,19 +361,10 @@
 
         <!-- CENTER MODERN BOLD GROTESQUE HERO STACK -->
         <div class="hero-center">
-          <!-- Eyebrow Badge with Live Pulsing Emerald Status Dot -->
-          <div class="hero-eyebrow enter-eyebrow">
-            <span class="live-dot-wrap" aria-hidden="true">
-              <span class="live-dot-ping"></span>
-              <span class="live-dot-core"></span>
-            </span>
-            <span class="hero-eyebrow-text">Isyarat · BISINDO Vision AI</span>
-          </div>
-
           <!-- Bold Tight-Tracked Plus Jakarta Sans H1 with Word-by-Word Masked Blur Reveal -->
           <h1 class="hero-headline">
-            <BlurText text="Pahami isyarat BISINDO" animateBy="words" direction="bottom" delay={60} startDelay={110} />
-            <BlurText text="dalam sekejap" animateBy="words" direction="bottom" delay={60} startDelay={290} />
+            <BlurText text="Pahami isyarat BISINDO" animateBy="words" direction="bottom" delay={60} startDelay={70} />
+            <BlurText text="dalam sekejap" animateBy="words" direction="bottom" delay={60} startDelay={240} />
           </h1>
 
           <!-- Subtitle -->
@@ -796,7 +787,7 @@
     pointer-events: none;
     max-width: 1360px;
     margin: 0 auto;
-    padding: 64px 24px 64px 24px;
+    padding: 54px 24px 56px 24px;
   }
 
   .hero-layout {
@@ -928,71 +919,8 @@
     text-align: center;
   }
 
-  .hero-eyebrow {
-    pointer-events: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    padding: 6px 14px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: var(--bg-surface);
-  }
-
-  .enter-eyebrow {
-    opacity: 0;
-    transform: translateY(10px) scale(0.9);
-    transition:
-      opacity 420ms ease-out 60ms,
-      transform 560ms cubic-bezier(0.22, 1.15, 0.36, 1) 60ms;
-  }
-
-  .hero-mounted .enter-eyebrow {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  .live-dot-wrap {
-    position: relative;
-    width: 8px;
-    height: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .live-dot-ping {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: var(--ok);
-    opacity: 0.7;
-    animation: live-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-
-  .live-dot-core {
-    position: relative;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--ok);
-  }
-
-  @keyframes live-ping {
-    0% { transform: scale(1); opacity: 0.75; }
-    75%, 100% { transform: scale(2.4); opacity: 0; }
-  }
-
-  .hero-eyebrow-text {
-    font-family: var(--font-display);
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-  }
-
   .hero-headline {
-    margin-top: 16px;
+    margin-top: 0;
     width: 100%;
     font-family: var(--font-display);
     font-size: clamp(36px, 3.5vw, 56px);
@@ -1881,12 +1809,10 @@
      ========================================================================== */
   @media (prefers-reduced-motion: reduce) {
     .ambient-glow,
-    .live-dot-ping,
     .command-shell,
     .card-float {
       animation: none !important;
     }
-    .enter-eyebrow,
     .enter-subtitle,
     .command-enter,
     .chip-enter,

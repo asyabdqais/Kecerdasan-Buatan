@@ -6,16 +6,12 @@
   import Waves from './Waves.svelte';
   import SplitText from './SplitText.svelte';
   import DecryptedText from './DecryptedText.svelte';
-  import ShinyText from './ShinyText.svelte';
 
   let {
-    eyebrow = 'Isyarat · BISINDO Vision AI',
     title = '',
     subtitle = '',
     background = 'dotgrid', // 'squares' | 'dotgrid' | 'dotgrid-static' | 'particles' | 'waves' | 'static-grid'
     titleEffect = 'split',  // 'split' | 'decrypted' | 'plain'
-    shinyEyebrow = false,
-    statusTone = 'ok',      // 'ok' | 'warn'
     actions = undefined,
   } = $props();
 
@@ -75,18 +71,6 @@
 
   <div class="ph-inner">
     <div class="ph-left">
-      <div class="ph-eyebrow">
-        <span class="ph-dot-wrap" aria-hidden="true">
-          <span class="ph-dot-ping" class:warn={statusTone === 'warn'}></span>
-          <span class="ph-dot-core" class:warn={statusTone === 'warn'}></span>
-        </span>
-        {#if shinyEyebrow}
-          <ShinyText text={eyebrow} speed={3.8} className="ph-eyebrow-text" />
-        {:else}
-          <span class="ph-eyebrow-text">{eyebrow}</span>
-        {/if}
-      </div>
-
       <h1 class="ph-title">
         {#if titleEffect === 'split'}
           <SplitText text={title} splitBy="chars" delay={18} />
@@ -156,7 +140,7 @@
     pointer-events: none;
     max-width: var(--container-max);
     margin: 0 auto;
-    padding: 36px 24px 28px 24px;
+    padding: 30px 24px 24px 24px;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
@@ -166,62 +150,6 @@
 
   .ph-left {
     max-width: 680px;
-  }
-
-  .ph-eyebrow {
-    pointer-events: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 12px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: var(--bg-surface);
-    margin-bottom: 14px;
-  }
-
-  .ph-dot-wrap {
-    position: relative;
-    width: 8px;
-    height: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .ph-dot-ping {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: var(--ok);
-    opacity: 0.65;
-    animation: ph-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-
-  .ph-dot-core {
-    position: relative;
-    width: 6.5px;
-    height: 6.5px;
-    border-radius: 50%;
-    background: var(--ok);
-  }
-
-  .ph-dot-ping.warn,
-  .ph-dot-core.warn {
-    background: var(--accent);
-  }
-
-  @keyframes ph-ping {
-    0% { transform: scale(1); opacity: 0.7; }
-    75%, 100% { transform: scale(2.3); opacity: 0; }
-  }
-
-  :global(.ph-eyebrow-text) {
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    color: var(--ink);
   }
 
   .ph-title {
@@ -238,7 +166,8 @@
     font-size: 14.5px;
     line-height: 1.58;
     color: var(--ink-secondary);
-    max-width: 600px;
+    max-width: 620px;
+    font-variant-numeric: tabular-nums;
   }
 
   .ph-actions {
@@ -249,15 +178,9 @@
     gap: 10px;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .ph-dot-ping {
-      animation: none;
-    }
-  }
-
   @media (max-width: 720px) {
     .ph-inner {
-      padding: 24px 16px 20px 16px;
+      padding: 20px 16px 18px 16px;
       flex-direction: column;
       align-items: flex-start;
     }

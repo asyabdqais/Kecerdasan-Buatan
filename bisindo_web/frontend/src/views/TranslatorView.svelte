@@ -540,12 +540,10 @@
 
 <div class="translator-root">
   <PageHeader
-    eyebrow={cameraActive ? `Kamera Aktif · ${hudFps} FPS · ${app.activeModel}` : `Penerjemah Dua Arah · ${app.activeModel}`}
     title="Penerjemah Isyarat"
     subtitle="Terjemahkan gestur BISINDO ke teks & suara secara real-time, atau ubah teks Bahasa Indonesia menjadi animasi isyarat dua arah."
     background="dotgrid-static"
     titleEffect="decrypted"
-    shinyEyebrow={true}
   >
     {#snippet actions()}
       <div class="tabs" role="tablist" aria-label="Sumber Input">

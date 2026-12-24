@@ -295,12 +295,12 @@
 
 <div>
   <PageHeader
-    eyebrow={pca ? `Proyeksi PCA · PC1 ${pca.explained_variance[0]}% + PC2 ${pca.explained_variance[1]}%` : 'Proyeksi Ruang Fitur · 128-D → 2D'}
     title="Ruang Fitur PCA 2D"
-    subtitle="Proyeksi pose tangan 128 dimensi ke 2 dimensi — tersinkron langsung dengan posisi tangan terakhir dari Penerjemah."
+    subtitle={pca
+      ? `Proyeksi pose tangan 128 dimensi ke 2 dimensi (PC1 ${pca.explained_variance[0]}% + PC2 ${pca.explained_variance[1]}%) — tersinkron langsung dengan posisi tangan terakhir dari Penerjemah.`
+      : 'Proyeksi pose tangan 128 dimensi ke 2 dimensi — tersinkron langsung dengan posisi tangan terakhir dari Penerjemah.'}
     background="dotgrid-static"
     titleEffect="split"
-    shinyEyebrow={true}
   >
     {#snippet actions()}
       <ClickSpark sparkColor="#F59E0B" sparkRadius={18}>

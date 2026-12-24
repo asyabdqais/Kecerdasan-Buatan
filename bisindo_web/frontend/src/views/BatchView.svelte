@@ -117,7 +117,6 @@
 
 <div>
   <PageHeader
-    eyebrow="Evaluasi Massal · POST /api/predict-batch"
     title="Uji Massal Pengajar"
     subtitle="Nilai puluhan foto latihan siswa sekaligus, saring hasil yang meleset secara otomatis, dan unduh laporan CSV."
     background="dotgrid"

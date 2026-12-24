@@ -476,9 +476,8 @@
 
 <div>
   <PageHeader
-    eyebrow={`Akademi Interaktif · ${app.mastered.length}/${classes.length || 11} Huruf Dikuasai`}
     title="Belajar & Kuis BISINDO"
-    subtitle="Latih ketepatan posisi tiap jari dengan Ghost Pose + pewarnaan XAI real-time, bedah pasangan huruf rawan tertukar, atau uji hafalan lewat kuis."
+    subtitle={`Latih ketepatan posisi tiap jari dengan Ghost Pose + pewarnaan XAI real-time, bedah pasangan huruf rawan tertukar, atau uji hafalan lewat kuis — ${app.mastered.length}/${classes.length || 11} huruf dikuasai.`}
     background="particles"
     titleEffect="split"
   >

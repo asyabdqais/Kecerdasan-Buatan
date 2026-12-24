@@ -106,14 +106,6 @@
 <section bind:this={sectionEl} class="contrib-section" class:compact aria-label="Tim & Kontributor">
   {#if showHeader}
     <div class="contrib-head">
-      <div class="contrib-eyebrow">
-        <span class="ce-dot-wrap" aria-hidden="true">
-          <span class="ce-dot-ping"></span>
-          <span class="ce-dot-core"></span>
-        </span>
-        <span class="ce-text">Tim Pengembang · Isyarat</span>
-      </div>
-
       <h2 class="contrib-title">Di balik Isyarat BISINDO AI</h2>
       <p class="contrib-sub">
         Lima kontributor yang merancang model 128-D, antarmuka Obsidian, integrasi API, hingga infrastruktur produksi.
@@ -230,57 +222,7 @@
   .contrib-head {
     text-align: center;
     max-width: 620px;
-    margin: 0 auto 32px auto;
-  }
-
-  .contrib-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 13px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: var(--bg-surface);
-    margin-bottom: 14px;
-  }
-
-  .ce-dot-wrap {
-    position: relative;
-    width: 8px;
-    height: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .ce-dot-ping {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: var(--ok);
-    opacity: 0.7;
-    animation: ce-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-
-  .ce-dot-core {
-    position: relative;
-    width: 6.5px;
-    height: 6.5px;
-    border-radius: 50%;
-    background: var(--ok);
-  }
-
-  @keyframes ce-ping {
-    0% { transform: scale(1); opacity: 0.75; }
-    75%, 100% { transform: scale(2.3); opacity: 0; }
-  }
-
-  .ce-text {
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    color: var(--ink);
+    margin: 0 auto 30px auto;
   }
 
   .contrib-title {
@@ -500,10 +442,6 @@
   .rail-dot.active {
     width: 24px;
     background: var(--ink);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ce-dot-ping { animation: none; }
   }
 
   @media (max-width: 1023px) {

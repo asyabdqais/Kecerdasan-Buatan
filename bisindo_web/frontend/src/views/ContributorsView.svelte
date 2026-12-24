@@ -7,15 +7,13 @@
 
 <div class="contrib-page">
   <PageHeader
-    eyebrow="Tim Pengembang · Isyarat BISINDO AI"
     title="Tim & Kontributor"
     subtitle="Lima kontributor yang merancang arsitektur 128-D, antarmuka Obsidian, integrasi FastAPI real-time, hingga deployment produksi."
     background="waves"
     titleEffect="split"
-    shinyEyebrow={true}
   >
     {#snippet actions()}
-      <span class="tag tag-ok">5 Kontributor · Rel Geser Interaktif</span>
+      <span class="mono" style="font-size:12px;color:var(--ink-muted);">5 Kontributor · Rel Geser Interaktif</span>
     {/snippet}
   </PageHeader>
 

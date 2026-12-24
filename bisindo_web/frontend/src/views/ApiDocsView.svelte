@@ -265,12 +265,10 @@
 
 <div>
   <PageHeader
-    eyebrow="FastAPI v2.5 · LOSO CV & Visual XAI REST Reference"
     title="Dokumentasi API"
-    subtitle="Integrasikan inferensi 128-D BISINDO, konsensus 3 model, Top-3 margin, Ghost Pose centroids, Visual XAI 5 jari, dan diagnostik OOD."
+    subtitle="Referensi REST FastAPI v2.5 untuk inferensi 128-D BISINDO, konsensus 3 model, Top-3 margin, Ghost Pose centroids, Visual XAI 5 jari, dan diagnostik OOD."
     background="dotgrid"
     titleEffect="decrypted"
-    shinyEyebrow={true}
   >
     {#snippet actions()}
       <a href="/docs" target="_blank" class="btn btn-sm">

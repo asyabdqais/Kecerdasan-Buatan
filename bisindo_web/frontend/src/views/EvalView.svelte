@@ -80,7 +80,6 @@
 
 <div>
   <PageHeader
-    eyebrow={cvProto ? `${cvProto.display_name} · Zero Data Leakage` : 'Evaluasi Cross-Validation · Bebas Kebocoran Data'}
     title="Evaluasi & Arsitektur"
     subtitle="Benchmark Out-of-Fold 4 algoritma bebas data leakage (scaler, PCA, dan OOD Guard dilatih ketat per fold), rincian per subjek/fold, dan matriks kebingungan 11×11."
     background="particles"
