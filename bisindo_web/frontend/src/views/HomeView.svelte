@@ -226,20 +226,21 @@
     class="hero-stage"
     class:hero-mounted={heroMounted}
   >
-    <!-- Layer 1: React Bits <Squares /> + Breathing Ambient Radial Glow + Vignette -->
+    <!-- Layer 1: React Bits <Squares /> + Breathing Ambient Radial Glow + Open Vignette + Bottom Fade -->
     <div class="squares-backdrop" aria-hidden="true">
       <div class="squares-tilt">
         <Squares
           direction="diagonal"
-          speed={0.3}
-          squareSize={52}
-          borderColor={isDark ? 'rgba(255, 255, 255, 0.045)' : 'rgba(9, 9, 11, 0.055)'}
-          hoverFillColor={isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(9, 9, 11, 0.045)'}
-          hoverStrokeColor={isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(9, 9, 11, 0.16)'}
+          speed={0.5}
+          squareSize={54}
+          borderColor={isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(9, 9, 11, 0.09)'}
+          hoverFillColor={isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(9, 9, 11, 0.07)'}
+          hoverStrokeColor={isDark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(9, 9, 11, 0.22)'}
         />
       </div>
       <div class="ambient-glow"></div>
       <div class="squares-vignette"></div>
+      <div class="hero-bottom-fade"></div>
     </div>
 
     <!-- Layer 2: Hero Layout (pointer-events: none on empty wrappers so cursor hits <Squares />) -->
@@ -730,13 +731,22 @@
   }
 
   /* ==========================================================================
-     Hero Stage + Animated Background Layer
+     True Full-Viewport Hero Stage + Boosted Animated Squares Background
      ========================================================================== */
   .hero-stage {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     overflow: hidden;
     background: var(--bg-canvas);
     border-bottom: 1px solid var(--line-subtle);
+  }
+
+  @media (min-width: 1024px) {
+    .hero-stage {
+      min-height: calc(100dvh - var(--header-h));
+    }
   }
 
   .squares-backdrop {
@@ -744,13 +754,15 @@
     inset: 0;
     overflow: hidden;
     z-index: 0;
+    pointer-events: auto;
   }
 
   .squares-tilt {
     width: 100%;
     height: 100%;
-    transform: scale(1.15) rotate(-6deg);
+    transform: scale(1.18) rotate(-6deg);
     transform-origin: center center;
+    pointer-events: auto;
   }
 
   /* Faint Breathing Ambient Radial Glow Centered Behind Headline */
@@ -759,7 +771,7 @@
     inset: 0;
     pointer-events: none;
     background: radial-gradient(
-      ellipse 46% 42% at 50% 42%,
+      ellipse 46% 42% at 50% 44%,
       rgba(165, 180, 252, 0.95) 0%,
       rgba(147, 51, 234, 0.35) 36%,
       transparent 72%
@@ -771,23 +783,51 @@
 
   @keyframes ambient-breathe {
     0%, 100% { opacity: 0.06; }
-    50% { opacity: 0.12; }
+    50% { opacity: 0.11; }
   }
 
+  /* Opened-up radial vignette so center and mid-edge grid lines stay unmistakably crisp */
   .squares-vignette {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse at center, transparent 20%, var(--bg-canvas) 82%);
+    background: radial-gradient(
+      ellipse 80% 75% at 50% 48%,
+      transparent 45%,
+      rgba(9, 9, 11, 0.55) 78%,
+      #09090B 98%
+    );
+  }
+
+  :global([data-theme="light"]) .squares-vignette {
+    background: radial-gradient(
+      ellipse 80% 75% at 50% 48%,
+      transparent 45%,
+      rgba(250, 250, 250, 0.55) 78%,
+      var(--bg-canvas) 98%
+    );
+  }
+
+  /* Smooth 80px bottom-edge transition into the next section on scroll */
+  .hero-bottom-fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 80px;
+    pointer-events: none;
+    z-index: 1;
+    background: linear-gradient(to top, var(--bg-canvas) 0%, transparent 100%);
   }
 
   .hero-container {
     position: relative;
     z-index: 2;
     pointer-events: none;
+    width: 100%;
     max-width: 1360px;
     margin: 0 auto;
-    padding: 54px 24px 56px 24px;
+    padding: 64px 24px 68px 24px;
   }
 
   .hero-layout {
@@ -1087,9 +1127,9 @@
     transform: translateX(4px);
   }
 
-  /* Staggered Quick Action Chips */
+  /* Staggered Quick Action Chips (wrapper passes pointer events to <Squares />, pills capture clicks) */
   .hero-quick-links {
-    pointer-events: auto;
+    pointer-events: none;
     margin-top: 14px;
     display: flex;
     flex-wrap: wrap;
@@ -1098,6 +1138,7 @@
   }
 
   .quick-pill {
+    pointer-events: auto;
     padding: 6px 14px;
     border-radius: var(--radius-pill);
     border: 1px solid var(--line);

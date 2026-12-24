@@ -3,11 +3,11 @@
 
   let {
     direction = 'diagonal',
-    speed = 0.3,
-    squareSize = 52,
-    borderColor = 'rgba(255, 255, 255, 0.045)',
-    hoverFillColor = 'rgba(255, 255, 255, 0.035)',
-    hoverStrokeColor = 'rgba(255, 255, 255, 0.13)',
+    speed = 0.5,
+    squareSize = 54,
+    borderColor = 'rgba(255, 255, 255, 0.11)',
+    hoverFillColor = 'rgba(255, 255, 255, 0.09)',
+    hoverStrokeColor = 'rgba(255, 255, 255, 0.24)',
     className = '',
   } = $props();
 
@@ -40,7 +40,8 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let reduceMotion = Boolean(mq?.matches);
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -101,11 +102,12 @@
       const gx = Math.floor((pt.x + offsetX) / size);
       const gy = Math.floor((pt.y + offsetY) / size);
       litCells.set(cellKey(gx, gy), 1);
-      // Subtle soft neighbor glow
+      // Soft neighbor trail
       for (const [nx, ny] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const k = cellKey(gx + nx, gy + ny);
-        if ((litCells.get(k) || 0) < 0.35) litCells.set(k, 0.35);
+        if ((litCells.get(k) || 0) < 0.32) litCells.set(k, 0.32);
       }
+      if (reduceMotion) startLoop();
     }
 
     function drawFrame(now) {
@@ -130,7 +132,7 @@
         const endRow = Math.ceil((offsetY + height) / size) + 1;
 
         for (const [key, alpha] of litCells.entries()) {
-          const nextAlpha = alpha - dt * 2.2;
+          const nextAlpha = alpha - dt * 1.55;
           if (nextAlpha <= 0.01) {
             litCells.delete(key);
             continue;
@@ -173,7 +175,10 @@
       rafId = 0;
       if (!visible) return;
       drawFrame(now);
-      rafId = requestAnimationFrame(render);
+      // In reduced-motion mode, keep static grid visible without spinning RAF once hover fades out
+      if (!reduceMotion || litCells.size > 0) {
+        rafId = requestAnimationFrame(render);
+      }
     }
 
     function startLoop() {
@@ -188,6 +193,12 @@
         rafId = 0;
       }
     }
+
+    const onMotionChange = () => {
+      reduceMotion = Boolean(mq?.matches);
+      if (!reduceMotion && visible) startLoop();
+      else if (visible) drawFrame(performance.now());
+    };
 
     drawFrameFn = drawFrame;
 
@@ -210,6 +221,7 @@
       else if (visible) startLoop();
     };
 
+    mq?.addEventListener('change', onMotionChange);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('visibilitychange', onVisChange);
     resize();
@@ -220,6 +232,7 @@
       stopLoop();
       ro.disconnect();
       io.disconnect();
+      mq?.removeEventListener('change', onMotionChange);
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('visibilitychange', onVisChange);
     };
@@ -236,11 +249,13 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+    pointer-events: auto;
   }
 
   .squares-canvas {
     position: absolute;
     inset: 0;
     display: block;
+    pointer-events: auto;
   }
 </style>
