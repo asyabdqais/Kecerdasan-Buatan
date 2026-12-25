@@ -267,6 +267,11 @@
         if (!stream || !videoEl || !canvasEl) return;
         rafId = requestAnimationFrame(loop);
 
+        if (videoEl.srcObject !== stream) {
+          videoEl.srcObject = stream;
+          videoEl.play().catch(() => {});
+        }
+
         if (videoEl.readyState < 2 || videoEl.videoWidth <= 0 || videoEl.videoHeight <= 0) return;
         const ctx = canvasEl.getContext('2d');
         if (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight) {

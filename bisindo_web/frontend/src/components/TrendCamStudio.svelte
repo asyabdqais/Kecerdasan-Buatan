@@ -701,6 +701,11 @@
         if (!stream || !canvasEl || !videoEl) return;
         rafId = requestAnimationFrame(renderLoop);
 
+        if (videoEl.srcObject !== stream) {
+          videoEl.srcObject = stream;
+          videoEl.play().catch(() => {});
+        }
+
         const dt = Math.min(48, Math.max(8, now - lastFrameMs));
         lastFrameMs = now;
         const dtScale = dt / 16.667;

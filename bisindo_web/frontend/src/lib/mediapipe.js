@@ -211,11 +211,11 @@ export async function ensureMediaPipe(mode = 'VIDEO', onStatus = null) {
       const filesetResolver = await vision.FilesetResolver.forVisionTasks(
         'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
       );
-      const landmarker = await vision.HandLandmarker.createFromOptions(filesetResolver, {
+      const buildOptions = (delegate) => ({
         baseOptions: {
           modelAssetPath:
             'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
-          delegate: 'GPU',
+          delegate,
         },
         runningMode: mode,
         numHands: 2,
@@ -223,6 +223,14 @@ export async function ensureMediaPipe(mode = 'VIDEO', onStatus = null) {
         minHandPresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
       });
+
+      let landmarker;
+      try {
+        landmarker = await vision.HandLandmarker.createFromOptions(filesetResolver, buildOptions('GPU'));
+      } catch (gpuErr) {
+        console.warn('MediaPipe GPU delegate fallback to CPU:', gpuErr);
+        landmarker = await vision.HandLandmarker.createFromOptions(filesetResolver, buildOptions('CPU'));
+      }
       if (mode === 'VIDEO') videoLandmarker = landmarker;
       else imageLandmarker = landmarker;
       return landmarker;
