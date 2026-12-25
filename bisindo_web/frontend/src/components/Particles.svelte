@@ -1,12 +1,15 @@
 <script>
   import { onMount } from 'svelte';
+  import { app } from '../lib/store.svelte.js';
 
   /**
-   * React Bits `Particles` — Subtle drifting data nodes with soft pointer parallax
-   * and automatic IntersectionObserver pause when scrolled out of view.
+   * React Bits-style `Particles` — Subtle drifting data nodes with soft cursor repulsion.
+   * - Zero Svelte $state per mouse move; DPR capped at 1.5.
+   * - Auto-pauses via IntersectionObserver, document.hidden, and active webcam sessions.
+   * - Disables cursor repulsion on coarse touchscreens & honors prefers-reduced-motion.
    */
   let {
-    count = 46,
+    count = 42,
     color = 'rgba(244, 244, 245, 0.34)',
     linkColor = 'rgba(255, 255, 255, 0.06)',
     speed = 0.25,
@@ -17,11 +20,16 @@
   let containerEl = $state(null);
   let canvasEl = $state(null);
   let redrawFn = null;
+  let syncCameraPauseFn = null;
 
   $effect(() => {
     void color;
     void linkColor;
     redrawFn?.();
+  });
+
+  $effect(() => {
+    syncCameraPauseFn?.(app.cameraActive);
   });
 
   onMount(() => {
@@ -31,13 +39,19 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const mqMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const mqCoarse = window.matchMedia?.('(pointer: coarse)');
+    let reduceMotion = Boolean(mqMotion?.matches);
+    let isCoarse = Boolean(mqCoarse?.matches);
+    let cameraPaused = Boolean(app.cameraActive);
+
     let width = 1;
     let height = 1;
     let dpr = 1;
     let visible = true;
     let rafId = 0;
     let nodes = [];
+    let cachedRect = null;
     const pointer = { x: 0, y: 0, active: false };
 
     function seed() {
@@ -62,6 +76,7 @@
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
+      cachedRect = null;
       if (nodes.length === 0) seed();
       draw();
     }
@@ -71,7 +86,6 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle connecting filaments
       const maxSq = connectDistance * connectDistance;
       ctx.strokeStyle = linkColor;
       ctx.lineWidth = 1;
@@ -92,7 +106,6 @@
         }
       }
 
-      // Draw crisp monochrome nodes
       ctx.fillStyle = color;
       for (const n of nodes) {
         ctx.globalAlpha = n.alpha;
@@ -105,34 +118,34 @@
 
     function tick() {
       rafId = 0;
-      if (!visible) return;
-      if (!reduceMotion) {
-        for (const n of nodes) {
-          n.x += n.vx;
-          n.y += n.vy;
-          if (pointer.active) {
-            const dx = pointer.x - n.x;
-            const dy = pointer.y - n.y;
-            const dSq = dx * dx + dy * dy;
-            if (dSq < 18000 && dSq > 9) {
-              n.x -= dx * 0.002;
-              n.y -= dy * 0.002;
-            }
+      if (!visible || cameraPaused || reduceMotion) return;
+
+      for (const n of nodes) {
+        n.x += n.vx;
+        n.y += n.vy;
+        if (pointer.active && !isCoarse) {
+          const dx = n.x - pointer.x;
+          const dy = n.y - pointer.y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < 19600 && dSq > 4) {
+            const d = Math.sqrt(dSq);
+            const push = (1 - d / 140) * 1.15;
+            n.x += (dx / d) * push;
+            n.y += (dy / d) * push;
           }
-          if (n.x < -10) n.x = width + 10;
-          if (n.x > width + 10) n.x = -10;
-          if (n.y < -10) n.y = height + 10;
-          if (n.y > height + 10) n.y = -10;
         }
+        if (n.x < -10) n.x = width + 10;
+        if (n.x > width + 10) n.x = -10;
+        if (n.y < -10) n.y = height + 10;
+        if (n.y > height + 10) n.y = -10;
       }
+
       draw();
-      if (!reduceMotion) {
-        rafId = requestAnimationFrame(tick);
-      }
+      rafId = requestAnimationFrame(tick);
     }
 
     function start() {
-      if (!rafId && visible && !reduceMotion) {
+      if (!rafId && visible && !reduceMotion && !cameraPaused) {
         rafId = requestAnimationFrame(tick);
       }
     }
@@ -144,14 +157,12 @@
       }
     }
 
-    let cachedRect = null;
-
     function onEnter() {
-      if (visible) cachedRect = container.getBoundingClientRect();
+      if (visible && !isCoarse && !cameraPaused) cachedRect = container.getBoundingClientRect();
     }
 
     function onMove(e) {
-      if (!visible || e.pointerType === 'touch') return;
+      if (!visible || isCoarse || cameraPaused || e.pointerType === 'touch') return;
       if (!cachedRect) cachedRect = container.getBoundingClientRect();
       pointer.active = true;
       pointer.x = e.clientX - cachedRect.left;
@@ -163,33 +174,67 @@
       pointer.active = false;
     }
 
+    const onMediaChange = () => {
+      reduceMotion = Boolean(mqMotion?.matches);
+      isCoarse = Boolean(mqCoarse?.matches);
+      if (reduceMotion) {
+        pointer.active = false;
+        stop();
+        draw();
+      } else if (visible && !cameraPaused) {
+        start();
+      }
+    };
+
     const onVis = () => {
-      if (document.hidden) stop();
-      else if (visible) start();
+      if (document.hidden) {
+        pointer.active = false;
+        stop();
+      } else if (visible && !cameraPaused) {
+        start();
+      }
+    };
+
+    syncCameraPauseFn = (paused) => {
+      cameraPaused = Boolean(paused);
+      if (cameraPaused) {
+        pointer.active = false;
+        stop();
+      } else if (visible && !reduceMotion) {
+        start();
+      }
     };
 
     redrawFn = draw;
-    const ro = new ResizeObserver(() => { cachedRect = null; resize(); });
+    const ro = new ResizeObserver(resize);
     ro.observe(container);
     const io = new IntersectionObserver((entries) => {
       visible = entries.some((e) => e.isIntersecting);
-      if (visible) start();
-      else stop();
+      if (visible && !cameraPaused) start();
+      else {
+        pointer.active = false;
+        stop();
+      }
     });
     io.observe(container);
 
+    mqMotion?.addEventListener('change', onMediaChange);
+    mqCoarse?.addEventListener('change', onMediaChange);
     container.addEventListener('pointerenter', onEnter, { passive: true });
     container.addEventListener('pointermove', onMove, { passive: true });
     container.addEventListener('pointerleave', onLeave, { passive: true });
     document.addEventListener('visibilitychange', onVis);
     resize();
-    start();
+    if (!cameraPaused) start();
 
     return () => {
       redrawFn = null;
+      syncCameraPauseFn = null;
       stop();
       ro.disconnect();
       io.disconnect();
+      mqMotion?.removeEventListener('change', onMediaChange);
+      mqCoarse?.removeEventListener('change', onMediaChange);
       container.removeEventListener('pointerenter', onEnter);
       container.removeEventListener('pointermove', onMove);
       container.removeEventListener('pointerleave', onLeave);
@@ -208,10 +253,12 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+    pointer-events: auto;
   }
   .particles-canvas {
     position: absolute;
     inset: 0;
     display: block;
+    pointer-events: auto;
   }
 </style>

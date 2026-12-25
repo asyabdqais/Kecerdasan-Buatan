@@ -109,6 +109,7 @@
     inset: 0;
     overflow: hidden;
     z-index: 0;
+    pointer-events: auto;
   }
 
   .ph-squares-tilt {
@@ -116,6 +117,7 @@
     height: 100%;
     transform: scale(1.12) rotate(-4deg);
     transform-origin: center center;
+    pointer-events: auto;
   }
 
   .ph-static-grid {
