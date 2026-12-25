@@ -5,6 +5,7 @@
   import {
     HAND_CONNECTIONS,
     ensureMediaPipe,
+    detectHandsForVideo,
     extractFeatures128,
   } from '../lib/mediapipe.js';
   import ObsidianCard from './ObsidianCard.svelte';
@@ -66,7 +67,7 @@
       glow: 'rgba(244, 63, 94, 0.72)',
       tip: '#FFF1F2',
       trail: [244, 63, 94],
-      tint: 'rgba(24, 6, 12, 0.24)',
+      tint: 'rgba(24, 6, 12, 0.14)',
       accentText: '#FB7185',
     },
     obsidian: {
@@ -75,7 +76,7 @@
       glow: 'rgba(250, 250, 250, 0.62)',
       tip: '#FFFFFF',
       trail: [244, 244, 245],
-      tint: 'rgba(9, 9, 11, 0.22)',
+      tint: 'rgba(9, 9, 11, 0.12)',
       accentText: '#FAFAFA',
     },
     emerald: {
@@ -84,7 +85,7 @@
       glow: 'rgba(16, 185, 129, 0.68)',
       tip: '#ECFDF5',
       trail: [16, 185, 129],
-      tint: 'rgba(4, 22, 16, 0.22)',
+      tint: 'rgba(4, 22, 16, 0.12)',
       accentText: '#34D399',
     },
     cyan: {
@@ -93,7 +94,7 @@
       glow: 'rgba(56, 189, 248, 0.7)',
       tip: '#F0F9FF',
       trail: [56, 189, 248],
-      tint: 'rgba(6, 18, 28, 0.22)',
+      tint: 'rgba(6, 18, 28, 0.12)',
       accentText: '#38BDF8',
     },
   };
@@ -393,23 +394,23 @@
   }
 
   function drawMoodyGrade(ctx, cw, ch, theme) {
-    // Dark cinematic mood tint
+    // Subtle cinematic tint that preserves natural face/hand lighting
     ctx.save();
     ctx.fillStyle = theme.tint;
     ctx.fillRect(0, 0, cw, ch);
 
-    // Radial vignette so hands & kinetic lyrics pop cleanly
+    // Radial vignette framing edges cleanly without darkening subject center
     const grad = ctx.createRadialGradient(
       cw * 0.5,
-      ch * 0.44,
-      Math.min(cw, ch) * 0.18,
+      ch * 0.45,
+      Math.min(cw, ch) * 0.26,
       cw * 0.5,
       ch * 0.5,
-      Math.max(cw, ch) * 0.72
+      Math.max(cw, ch) * 0.76
     );
-    grad.addColorStop(0, 'rgba(9, 9, 11, 0.04)');
-    grad.addColorStop(0.68, 'rgba(9, 9, 11, 0.36)');
-    grad.addColorStop(1, 'rgba(9, 9, 11, 0.84)');
+    grad.addColorStop(0, 'rgba(9, 9, 11, 0)');
+    grad.addColorStop(0.7, 'rgba(9, 9, 11, 0.22)');
+    grad.addColorStop(1, 'rgba(9, 9, 11, 0.68)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, cw, ch);
     ctx.restore();
@@ -638,7 +639,7 @@
     stopCamera();
     facingMode = nextFacing;
     try {
-      landmarkerRef = await ensureMediaPipe('VIDEO', (msg) => app.notify(msg));
+      // Minta stream kamera langsung agar video tampil instan sambil MediaPipe dimuat
       const media = await navigator.mediaDevices.getUserMedia({
         video: {
           width: { ideal: 1280 },
@@ -657,9 +658,26 @@
       lastFrameMs = performance.now();
       candidateSlot = -1;
       bisindoWindow = [];
+      detectedBadge = landmarkerRef ? 'Siap' : 'Memuat AI...';
+
+      // Muat MediaPipe secara asinkron tanpa memblokir preview kamera
+      ensureMediaPipe('VIDEO', (msg) => app.notify(msg))
+        .then((lm) => {
+          landmarkerRef = lm;
+          if (stream && detectedBadge === 'Memuat AI...') {
+            detectedBadge = 'Siap';
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+          app.notify('Gagal memuat MediaPipe. Periksa koneksi internet.');
+        });
 
       const renderLoop = (now) => {
-        if (!stream || !canvasEl || !videoEl || !landmarkerRef) return;
+        if (!stream || !canvasEl || !videoEl) return;
+        // Jadwalkan frame berikutnya duluan agar loop tidak pernah mati oleh error transien
+        rafId = requestAnimationFrame(renderLoop);
+
         const dt = Math.min(48, Math.max(8, now - lastFrameMs));
         lastFrameMs = now;
         const dtScale = dt / 16.667;
@@ -671,17 +689,29 @@
         const mirrored = facingMode === 'user';
         const theme = COLOR_THEMES[colorTheme] || COLOR_THEMES.luka_hati;
 
+        const videoReady = videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0;
+        if (!videoReady) {
+          ctx.fillStyle = '#09090B';
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.fillStyle = '#A1A1AA';
+          ctx.font = '500 13px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Menghubungkan kamera...', cw / 2, ch / 2);
+          return;
+        }
+
         // 1. Draw cover-cropped webcam video
         drawCoverVideo(ctx, videoEl, cw, ch, mirrored);
 
         // 2. Apply moody cinematic grade + radial vignette
         drawMoodyGrade(ctx, cw, ch, theme);
 
-        // 3. Detect MediaPipe landmarks
-        const res = landmarkerRef.detectForVideo(videoEl, now);
+        // 3. Detect MediaPipe landmarks secara aman (monotonic timestamp + try/catch)
+        const res = landmarkerRef ? detectHandsForVideo(landmarkerRef, videoEl, now) : { landmarks: [] };
         const hands = res.landmarks || [];
-        const vw = videoEl.videoWidth || 640;
-        const vh = videoEl.videoHeight || 480;
+        const vw = videoEl.videoWidth;
+        const vh = videoEl.videoHeight;
 
         if (hands.length > 0) {
           handVisible = true;
@@ -753,8 +783,6 @@
 
         // 5. Kinetic lyric overlay drawn directly onto composite canvas
         drawKineticLyric(ctx, cw, ch, now, theme);
-
-        rafId = requestAnimationFrame(renderLoop);
       };
 
       rafId = requestAnimationFrame(renderLoop);
@@ -1330,7 +1358,7 @@
   }
 
   .tc-viewport.portrait {
-    max-width: 340px;
+    max-width: 310px;
     aspect-ratio: 9 / 16;
   }
 
@@ -1338,8 +1366,13 @@
     aspect-ratio: 16 / 9;
   }
 
+  /* Jangan gunakan display:none agar Chrome/Safari tetap mendekode frame kamera 60fps */
   .tc-viewport video {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0.001;
+    pointer-events: none;
   }
 
   .tc-viewport canvas {

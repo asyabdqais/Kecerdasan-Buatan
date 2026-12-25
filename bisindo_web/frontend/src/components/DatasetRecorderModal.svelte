@@ -5,6 +5,7 @@
   import { downloadCsv } from '../lib/api.js';
   import {
     ensureMediaPipe,
+    detectHandsForVideo,
     extractFeatures128,
     getHandDetectionConfidence,
     drawMediaPipeSkeleton,
@@ -104,8 +105,11 @@
 
       const loop = (now) => {
         if (!stream || !videoEl || !canvasEl) return;
+        rafId = requestAnimationFrame(loop);
+
+        if (videoEl.readyState < 2 || videoEl.videoWidth <= 0 || videoEl.videoHeight <= 0) return;
         const ctx = canvasEl.getContext('2d');
-        if (videoEl.videoWidth > 0 && (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight)) {
+        if (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight) {
           canvasEl.width = videoEl.videoWidth;
           canvasEl.height = videoEl.videoHeight;
         }
@@ -116,7 +120,7 @@
         ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
         ctx.restore();
 
-        const res = landmarker.detectForVideo(videoEl, now);
+        const res = detectHandsForVideo(landmarker, videoEl, now);
         const hands = res.landmarks || [];
         const conf = getHandDetectionConfidence(res);
         liveHands = hands.length;
@@ -154,8 +158,6 @@
             }
           }
         }
-
-        rafId = requestAnimationFrame(loop);
       };
       rafId = requestAnimationFrame(loop);
     } catch (err) {
@@ -531,7 +533,13 @@
     place-items: center;
   }
 
-  .rec-cam-stage video { display: none; }
+  .rec-cam-stage video {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0.001;
+    pointer-events: none;
+  }
   .rec-cam-stage canvas {
     position: absolute;
     inset: 0;

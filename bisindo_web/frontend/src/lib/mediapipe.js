@@ -25,6 +25,28 @@ export const XAI_STATUS_COLORS = {
 let videoLandmarker = null;
 let imageLandmarker = null;
 let loadingPromise = { VIDEO: null, IMAGE: null };
+let lastVideoTimestamp = 0;
+
+/**
+ * Wrapper aman untuk MediaPipe detectForVideo:
+ * - Menjamin frame video siap (readyState >= 2 & dimensi > 0)
+ * - Menjamin timestamp selalu naik secara monoton lintas view (mencegah crash MediaPipe)
+ * - Menangkap error transien agar loop requestAnimationFrame kamera tidak pernah mati
+ */
+export function detectHandsForVideo(landmarker, videoEl, rawTimestamp) {
+  if (!landmarker || !videoEl || videoEl.readyState < 2 || videoEl.videoWidth <= 0 || videoEl.videoHeight <= 0) {
+    return { landmarks: [], handedness: [] };
+  }
+  const nowMs = Math.round(typeof rawTimestamp === 'number' && Number.isFinite(rawTimestamp) ? rawTimestamp : performance.now());
+  const ts = nowMs > lastVideoTimestamp ? nowMs : lastVideoTimestamp + 1;
+  lastVideoTimestamp = ts;
+  try {
+    return landmarker.detectForVideo(videoEl, ts) || { landmarks: [], handedness: [] };
+  } catch (err) {
+    console.warn('MediaPipe frame skipped:', err);
+    return { landmarks: [], handedness: [] };
+  }
+}
 
 export function normalizeSingleHand(landmarks) {
   const w = landmarks[0];
