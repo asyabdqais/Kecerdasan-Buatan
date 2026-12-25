@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import { fade, slide } from 'svelte/transition';
   import { app } from '../lib/store.svelte.js';
+  import { guidePhotos } from '../lib/guidePhotos.svelte.js';
   import { apiPredict, apiTestSample } from '../lib/api.js';
   import {
     ensureMediaPipe,
@@ -21,6 +22,8 @@
   import PillButton from '../components/PillButton.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import TextToSignPlayer from '../components/TextToSignPlayer.svelte';
+  import TrendCamStudio from '../components/TrendCamStudio.svelte';
+  import LetterPhotoGuide from '../components/LetterPhotoGuide.svelte';
   import Magnet from '../components/Magnet.svelte';
   import DecryptedText from '../components/DecryptedText.svelte';
   import ClickSpark from '../components/ClickSpark.svelte';
@@ -31,7 +34,7 @@
   const WINDOW_SIZE = 8;
   const FRAMING_DEBOUNCE_MS = 400;
 
-  let inputMode = $state('webcam'); // 'webcam' | 'upload' | 'simulator' | 'text2sign'
+  let inputMode = $state('webcam'); // 'webcam' | 'trendcam' | 'upload' | 'simulator' | 'text2sign'
   let cameraActive = $state(false);
   let hasVisual = $state(false);
   let autoCommit = $state(true);
@@ -74,6 +77,11 @@
   const totalSamples = $derived(app.bootstrap?.evaluation?.dataset?.total_samples || 554);
 
   const activeGhostGuide = $derived(guides.find((g) => g.label === ghostLetter) || guides[0] || null);
+  const xaiRefGuide = $derived.by(() => {
+    const lbl = pred?.xai?.reference_label || (showGhostPose ? ghostLetter : null);
+    if (!lbl) return null;
+    return guides.find((g) => g.label === lbl) || null;
+  });
   const spelledText = $derived(spelledChars.join(''));
   const smartSuggestions = $derived(getSmartWordSuggestions(spelledText, wordBank, 6));
   const displayLetter = $derived(smoothedLetter || pred?.prediction || '—');
@@ -87,7 +95,10 @@
     app.studioAutoAction = null;
     if (act === 'camera') startWebcam();
     else if (act === 'sim') runSimulator();
-    else if (act === 'text2sign') {
+    else if (act === 'trendcam') {
+      stopWebcam();
+      inputMode = 'trendcam';
+    } else if (act === 'text2sign') {
       stopWebcam();
       inputMode = 'text2sign';
     }
@@ -410,6 +421,13 @@
     {#snippet actions()}
       <div class="tabs" role="tablist" aria-label="Sumber Input">
         <button class="tab-btn" class:active={inputMode === 'webcam'} onclick={() => (inputMode = 'webcam')}>Kamera</button>
+        <button
+          class="tab-btn"
+          class:active={inputMode === 'trendcam'}
+          onclick={() => { stopWebcam(); inputMode = 'trendcam'; }}
+        >
+          Trend Cam
+        </button>
         <button class="tab-btn" class:active={inputMode === 'upload'} onclick={() => fileInputEl?.click()}>Unggah Foto</button>
         <button class="tab-btn" class:active={inputMode === 'simulator'} onclick={() => runSimulator()}>Simulasi</button>
         <button
@@ -425,6 +443,11 @@
 
   <input bind:this={fileInputEl} type="file" accept="image/jpeg,image/png,image/webp" hidden onchange={handleFileUpload} />
 
+  {#if inputMode === 'trendcam'}
+    <section class="rail-band trendcam-wrap">
+      <TrendCamStudio />
+    </section>
+  {:else}
   <section class="studio-grid rail-band">
     <!-- Left Column: Camera Stage OR Text -> Sign Player -->
     <div class="left-stack">
@@ -744,9 +767,21 @@
               <span class="xai-chip"><span style="color:#38BDF8;">✳</span> XAI Coach</span>
               <span class="mono" style="font-size:11px;color:var(--ink-muted);">Ref: {pred.xai.reference_label}</span>
             </div>
-            <p class="xai-inline-text">
-              <mark class="amber-mark">Huruf {pred.xai.reference_label}</mark> — {pred.xai.coaching_tip}
-            </p>
+            <div class="xai-inline-body">
+              {#if xaiRefGuide}
+                <button
+                  type="button"
+                  class="xai-photo-thumb"
+                  onclick={() => guidePhotos.openLightbox(xaiRefGuide.label)}
+                  title="Perbesar foto panduan huruf {xaiRefGuide.label}"
+                >
+                  <LetterPhotoGuide guide={xaiRefGuide} compact={true} aspect="1/1" showControls={false} />
+                </button>
+              {/if}
+              <p class="xai-inline-text">
+                <mark class="amber-mark">Huruf {pred.xai.reference_label}</mark> — {pred.xai.coaching_tip}
+              </p>
+            </div>
             {#if pred.xai.fingers?.length}
               <div class="finger-chips">
                 {#each pred.xai.fingers as f}
@@ -758,6 +793,26 @@
                 {/each}
               </div>
             {/if}
+          </div>
+        {:else if showGhostPose && activeGhostGuide}
+          <div class="xai-inline-card">
+            <div class="xai-inline-head">
+              <span class="xai-chip"><span style="color:#38BDF8;">◎</span> Ghost Pose</span>
+              <span class="mono" style="font-size:11px;color:var(--ink-muted);">Huruf {activeGhostGuide.label} ({activeGhostGuide.hands}T)</span>
+            </div>
+            <div class="xai-inline-body">
+              <button
+                type="button"
+                class="xai-photo-thumb"
+                onclick={() => guidePhotos.openLightbox(activeGhostGuide.label)}
+                title="Perbesar foto panduan huruf {activeGhostGuide.label}"
+              >
+                <LetterPhotoGuide guide={activeGhostGuide} compact={true} aspect="1/1" showControls={false} />
+              </button>
+              <p class="xai-inline-text">
+                <mark class="amber-mark">Huruf {activeGhostGuide.label}</mark> — {activeGhostGuide.tip}
+              </p>
+            </div>
           </div>
         {/if}
       </ObsidianCard>
@@ -829,9 +884,37 @@
       </ObsidianCard>
     </div>
   </section>
+  {/if}
 </div>
 
 <style>
+  .trendcam-wrap {
+    padding-bottom: 44px;
+  }
+
+  .xai-inline-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .xai-photo-thumb {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    border-radius: var(--radius-nested);
+    overflow: hidden;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 140ms ease, opacity 140ms ease;
+  }
+
+  .xai-photo-thumb:hover {
+    transform: scale(1.04);
+  }
+
   .translator-root {
     position: relative;
     isolation: isolate;

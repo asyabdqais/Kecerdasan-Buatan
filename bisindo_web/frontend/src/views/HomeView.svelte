@@ -7,6 +7,8 @@
   import SpotlightCard from '../components/SpotlightCard.svelte';
   import BlurText from '../components/BlurText.svelte';
   import CountUp from '../components/CountUp.svelte';
+  import ObsidianCard from '../components/ObsidianCard.svelte';
+  import LetterPhotoGuide from '../components/LetterPhotoGuide.svelte';
   import BalloonPopGame from '../components/BalloonPopGame.svelte';
   import ContributorsSection from '../components/ContributorsSection.svelte';
   import { reveal } from '../lib/reveal.js';
@@ -211,6 +213,8 @@
     const lower = q.toLowerCase();
     if (lower.includes('kuis') || lower.includes('quiz')) {
       app.navigate('academy', { mode: 'quiz', autoStartQuiz: true });
+    } else if (lower.includes('trend') || lower.includes('luka') || lower.includes('tiktok')) {
+      app.navigate('studio', { action: 'trendcam' });
     } else if (lower.includes('latih') || lower.includes('akademi')) {
       app.navigate('academy', { mode: 'practice', letter: selectedLetter });
     } else if (lower.includes('balon') || lower.includes('game') || lower.includes('main')) {
@@ -416,21 +420,28 @@
           <div class="hero-quick-links">
             <button
               class="quick-pill chip-enter"
-              style="--chip-delay: 550ms;"
+              style="--chip-delay: 540ms;"
+              onclick={() => app.navigate('studio', { action: 'trendcam' })}
+            >
+              Trend Cam
+            </button>
+            <button
+              class="quick-pill chip-enter"
+              style="--chip-delay: 590ms;"
               onclick={() => app.navigate('academy', { mode: 'quiz', autoStartQuiz: true })}
             >
               Kuis 5 Soal
             </button>
             <button
               class="quick-pill chip-enter"
-              style="--chip-delay: 610ms;"
+              style="--chip-delay: 640ms;"
               onclick={() => app.navigate('studio', { action: 'text2sign' })}
             >
               Teks → Isyarat
             </button>
             <button
               class="quick-pill chip-enter"
-              style="--chip-delay: 670ms;"
+              style="--chip-delay: 690ms;"
               onclick={() => app.navigate('pca')}
             >
               Peta PCA 2D
@@ -613,6 +624,93 @@
       {/each}
     </div>
   </section>
+
+  <!-- ==================== 11 ABJAD STATIS BISINDO (PHOTO-FIRST) ==================== -->
+  {#if activeGuide}
+    <section class="section-wrap alphabet-showcase" aria-label="11 Abjad Statis BISINDO" use:reveal={{ delay: 50 }}>
+      <div class="alpha-head">
+        <h2 class="alpha-title">11 Abjad Statis BISINDO</h2>
+        <div class="alpha-pills no-scrollbar" role="tablist" aria-label="Pilih huruf BISINDO">
+          {#each classes as c}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedLetter === c}
+              class="alpha-pill mono"
+              class:active={selectedLetter === c}
+              onclick={() => (selectedLetter = c)}
+            >
+              {c}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <ObsidianCard mode="interactive" padding="22px">
+        <div class="alpha-grid">
+          <LetterPhotoGuide guide={activeGuide} aspect="4/3" />
+
+          <div class="alpha-info">
+            <div>
+              <div class="alpha-info-top">
+                <h3 class="alpha-letter">Huruf {activeGuide.label}</h3>
+                <div class="alpha-badges">
+                  <span class="tag tag-accent">{activeGuide.hands} Tangan</span>
+                  {#if activeGuide.oof_f1 != null}
+                    <span class="tag tag-ok tabular">F1 {activeGuide.oof_f1}%</span>
+                  {/if}
+                </div>
+              </div>
+
+              <p class="alpha-tip">{activeGuide.tip}</p>
+
+              {#if activeGuide.key_fingers?.length}
+                <div class="alpha-meta-row">
+                  <span class="label-xs">Fokus Jari Utama</span>
+                  <div class="alpha-chip-list">
+                    {#each activeGuide.key_fingers as fg}
+                      <span class="alpha-chip">{fg}</span>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+
+              <div class="alpha-meta-row">
+                <span class="label-xs">Rawan Tertukar</span>
+                <div class="alpha-chip-list">
+                  {#if activeGuide.confused_with?.length}
+                    {#each activeGuide.confused_with as cw}
+                      <span class="tag tag-warn tabular">Huruf {cw.label} ({cw.count}×)</span>
+                    {/each}
+                  {:else}
+                    <span class="tag tag-ok">Akurasi Sempurna (100%)</span>
+                  {/if}
+                </div>
+              </div>
+            </div>
+
+            <div class="alpha-actions">
+              <button
+                type="button"
+                class="btn btn-ink"
+                onclick={() => app.navigate('academy', { mode: 'practice', letter: activeGuide.label })}
+              >
+                <span>Latih Huruf {activeGuide.label}</span>
+                <Icon name="arrow-right" size={14} />
+              </button>
+              <button
+                type="button"
+                class="btn"
+                onclick={() => app.navigate('studio', { action: 'text2sign' })}
+              >
+                Teks → Isyarat
+              </button>
+            </div>
+          </div>
+        </div>
+      </ObsidianCard>
+    </section>
+  {/if}
 
   <!-- ==================== TIM & KONTRIBUTOR (PULLABLE LANYARD CARDS) ==================== -->
   <div id="tim-kontributor">
@@ -1572,6 +1670,141 @@
     color: var(--ink);
   }
 
+  /* 11 Abjad Statis BISINDO Showcase */
+  .alphabet-showcase {
+    padding-top: 34px;
+  }
+
+  .alpha-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .alpha-title {
+    font-family: var(--font-display);
+    font-size: clamp(22px, 2.4vw, 28px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+
+  .alpha-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 2px;
+  }
+
+  .alpha-pill {
+    flex-shrink: 0;
+    width: 38px;
+    height: 36px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--bg-surface);
+    color: var(--ink-secondary);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  }
+
+  .alpha-pill:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+
+  .alpha-pill.active {
+    background: var(--action-bg);
+    border-color: transparent;
+    color: var(--action-ink);
+  }
+
+  .alpha-grid {
+    display: grid;
+    grid-template-columns: 1.06fr 0.94fr;
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  .alpha-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .alpha-info-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .alpha-letter {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+
+  .alpha-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .alpha-tip {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-secondary);
+    margin-bottom: 18px;
+  }
+
+  .alpha-meta-row {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+
+  .alpha-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .alpha-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    background: var(--bg-nested);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .alpha-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line-subtle);
+  }
+
   .home-foot {
     max-width: var(--container-max);
     margin: 28px auto 0 auto;
@@ -1657,6 +1890,10 @@
     .pillars-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .alpha-grid {
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
   }
 
   @media (max-width: 680px) {
@@ -1692,6 +1929,17 @@
     }
     .section-wrap {
       padding: 20px 16px 0 16px;
+    }
+    .alpha-pill {
+      min-width: 42px;
+      height: 40px;
+    }
+    .alpha-actions {
+      flex-direction: column;
+    }
+    .alpha-actions .btn {
+      width: 100%;
+      justify-content: center;
     }
     .home-foot {
       padding: 18px 16px 24px 16px;

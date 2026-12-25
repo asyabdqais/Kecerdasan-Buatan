@@ -3,6 +3,7 @@
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { app } from './lib/store.svelte.js';
+  import { guidePhotos } from './lib/guidePhotos.svelte.js';
   import { fetchBootstrap } from './lib/api.js';
   import Navbar from './components/Navbar.svelte';
   import HomeView from './views/HomeView.svelte';
@@ -13,12 +14,15 @@
   import EvalView from './views/EvalView.svelte';
   import ApiDocsView from './views/ApiDocsView.svelte';
   import DatasetRecorderModal from './components/DatasetRecorderModal.svelte';
+  import PhotoCaptureModal from './components/PhotoCaptureModal.svelte';
+  import PhotoLightboxModal from './components/PhotoLightboxModal.svelte';
   import CursorGlow from './components/CursorGlow.svelte';
 
   let loadError = $state('');
   let reduceMotion = $state(false);
 
   onMount(async () => {
+    guidePhotos.init();
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     reduceMotion = Boolean(mq?.matches);
     const syncMotion = () => { reduceMotion = Boolean(mq?.matches); };
@@ -80,6 +84,10 @@
 
 <!-- Global Dataset Contribution Studio (LOSO Burst Recorder) -->
 <DatasetRecorderModal />
+
+<!-- Global Real Hand Photo Capture & Lightbox Modals -->
+<PhotoCaptureModal />
+<PhotoLightboxModal />
 
 <!-- Minimal Toast Stack -->
 <div class="toast-stack" role="status" aria-live="polite">
