@@ -41,6 +41,10 @@
   let autoCommit = $state(true);
   let mirrorView = $state(true);
   let facingMode = $state('user'); // 'user' | 'environment'
+  let videoDevices = $state([]);
+  let selectedDeviceId = $state('');
+  let activeCamLabel = $state('');
+  let aiReady = $state(false);
   let showXaiOverlay = $state(true);
   let showGhostPose = $state(false);
   let ghostLetter = $state('A');
@@ -140,19 +144,50 @@
     }
   }
 
-  async function startWebcam(nextFacing = facingMode) {
+  async function refreshVideoDevices(activeStream = null) {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cams = devices.filter((d) => d.kind === 'videoinput');
+      videoDevices = cams;
+      const track = activeStream?.getVideoTracks?.()[0];
+      if (track) {
+        const settings = track.getSettings?.() || {};
+        if (settings.deviceId) selectedDeviceId = settings.deviceId;
+        activeCamLabel = track.label || '';
+      }
+    } catch (_) {}
+  }
+
+  async function startWebcam(opts = null) {
     stopWebcam();
     inputMode = 'webcam';
+    const nextFacing = typeof opts === 'string' ? opts : (opts?.facing || facingMode);
+    const nextDeviceId = typeof opts === 'object' && opts && 'deviceId' in opts ? opts.deviceId : selectedDeviceId;
     facingMode = nextFacing;
+
     try {
-      const landmarker = await ensureMediaPipe('VIDEO', (msg) => app.notify(msg));
-      const media = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 960 }, height: { ideal: 600 }, facingMode: { ideal: facingMode } },
-        audio: false,
-      });
+      const videoConstraints = nextDeviceId
+        ? { deviceId: { exact: nextDeviceId }, width: { ideal: 960 }, height: { ideal: 600 } }
+        : { width: { ideal: 960 }, height: { ideal: 600 }, facingMode: { ideal: facingMode } };
+
+      let media;
+      try {
+        media = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+      } catch (_) {
+        // Fallback tanpa constraint ketat jika deviceId / facingMode ditolak driver kamera
+        media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+
+      if (!videoEl) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
       stream = media;
       videoEl.srcObject = media;
+      videoEl.muted = true;
       await videoEl.play();
+      refreshVideoDevices(media);
 
       cameraActive = true;
       app.cameraActive = true;
@@ -162,6 +197,18 @@
       framingWarning = null;
       pendingFramingCode = null;
       resetHold();
+
+      let landmarker = null;
+      aiReady = false;
+      ensureMediaPipe('VIDEO', (msg) => app.notify(msg))
+        .then((lm) => {
+          landmarker = lm;
+          aiReady = true;
+        })
+        .catch((err) => {
+          console.error(err);
+          app.notify('Gagal memuat MediaPipe. Periksa koneksi internet.');
+        });
 
       const loop = (now) => {
         if (!stream || !canvasEl || !videoEl) return;
@@ -174,15 +221,10 @@
           canvasEl.height = videoEl.videoHeight;
         }
 
-        ctx.save();
-        if (mirrorView) {
-          ctx.translate(canvasEl.width, 0);
-          ctx.scale(-1, 1);
-        }
-        ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
-        ctx.restore();
+        // Bersihkan canvas transparan — video asli tampil langsung di belakang canvas (100% hardware-native)
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
-        const res = detectHandsForVideo(landmarker, videoEl, now);
+        const res = landmarker ? detectHandsForVideo(landmarker, videoEl, now) : { landmarks: [], handedness: [] };
         const hands = res.landmarks || [];
         hudHands = hands.length;
         const handConf = getHandDetectionConfidence(res);
@@ -232,7 +274,7 @@
       rafId = requestAnimationFrame(loop);
     } catch (err) {
       console.error(err);
-      app.notify('Kamera tidak tersedia. Gunakan Unggah Foto, Simulasi, atau Teks → Isyarat.');
+      app.notify('Kamera tidak tersedia atau sedang dipakai aplikasi lain.');
     }
   }
 
@@ -240,8 +282,16 @@
     const next = facingMode === 'user' ? 'environment' : 'user';
     facingMode = next;
     mirrorView = next === 'user';
+    selectedDeviceId = '';
     if (cameraActive) {
-      startWebcam(next);
+      startWebcam({ facing: next, deviceId: '' });
+    }
+  }
+
+  function selectCameraDevice(id) {
+    selectedDeviceId = id;
+    if (cameraActive) {
+      startWebcam({ deviceId: id });
     }
   }
 
@@ -253,6 +303,9 @@
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
+    }
+    if (videoEl) {
+      videoEl.srcObject = null;
     }
     cameraActive = false;
     app.cameraActive = false;
@@ -475,13 +528,25 @@
                 <span class="dot" class:live={cameraActive}></span>
                 <span class="mono">
                   {cameraActive
-                    ? `Kamera Aktif · ${hudHands} tangan`
+                    ? (aiReady ? `Kamera Aktif · ${hudHands} tangan` : 'Kamera Aktif · Memuat MediaPipe...')
                     : inputMode === 'simulator' && simTruth
                       ? simTruth
                       : 'Siap'}
                 </span>
               </div>
               <div class="stage-bar-actions">
+                {#if cameraActive && videoDevices.length > 1}
+                  <select
+                    class="cam-select mono"
+                    value={selectedDeviceId}
+                    onchange={(e) => selectCameraDevice(e.currentTarget.value)}
+                    aria-label="Pilih perangkat kamera"
+                  >
+                    {#each videoDevices as dev, i}
+                      <option value={dev.deviceId}>{dev.label || `Kamera ${i + 1}`}</option>
+                    {/each}
+                  </select>
+                {/if}
                 {#if cameraActive}
                   <button
                     type="button"
@@ -557,7 +622,15 @@
 
             <!-- Camera / Visual Viewport -->
             <div class="viewport">
-              <video bind:this={videoEl} autoplay playsinline muted></video>
+              <video
+                bind:this={videoEl}
+                autoplay
+                playsinline
+                muted
+                class="live-video"
+                class:active={cameraActive}
+                class:mirrored={mirrorView}
+              ></video>
               <canvas bind:this={canvasEl} width="960" height="600"></canvas>
 
               {#if cameraActive && framingWarning}
@@ -577,7 +650,7 @@
                   <h2>Aktifkan kamera untuk mulai</h2>
                   <div class="empty-btns">
                     <Magnet padding={44} strength={5.5}>
-                      <button class="pill-cta" onclick={startWebcam}>
+                      <button class="pill-cta" onclick={() => startWebcam()}>
                         <span class="pill-cta-badge">
                           <Icon name="camera" size={12} />
                         </span>
@@ -1072,12 +1145,35 @@
     place-items: center;
   }
 
-  .viewport video {
+  .cam-select {
+    height: 30px;
+    max-width: 170px;
+    padding: 0 9px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    background: var(--bg-nested);
+    color: var(--ink);
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .viewport video.live-video {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0.001;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 1;
+    opacity: 0;
     pointer-events: none;
+  }
+
+  .viewport video.live-video.active {
+    opacity: 1;
+  }
+
+  .viewport video.live-video.mirrored {
+    transform: scaleX(-1);
   }
 
   .viewport canvas {
@@ -1086,6 +1182,8 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    z-index: 2;
+    pointer-events: none;
   }
 
   .stage-pill-warn,

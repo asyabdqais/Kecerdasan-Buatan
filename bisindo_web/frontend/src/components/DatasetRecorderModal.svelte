@@ -92,16 +92,30 @@
   async function startCamera() {
     stopCamera();
     try {
-      const landmarker = await ensureMediaPipe('VIDEO', (m) => app.notify(m));
-      const media = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 400 }, facingMode: 'user' },
-        audio: false,
-      });
+      let media;
+      try {
+        media = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 400 }, facingMode: 'user' },
+          audio: false,
+        });
+      } catch (_) {
+        media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      if (!videoEl) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
       stream = media;
       videoEl.srcObject = media;
+      videoEl.muted = true;
       await videoEl.play();
       cameraActive = true;
       app.cameraActive = true;
+
+      let landmarker = null;
+      ensureMediaPipe('VIDEO', (m) => app.notify(m))
+        .then((lm) => { landmarker = lm; })
+        .catch(() => {});
 
       const loop = (now) => {
         if (!stream || !videoEl || !canvasEl) return;
@@ -114,13 +128,9 @@
           canvasEl.height = videoEl.videoHeight;
         }
 
-        ctx.save();
-        ctx.translate(canvasEl.width, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
-        ctx.restore();
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
-        const res = detectHandsForVideo(landmarker, videoEl, now);
+        const res = landmarker ? detectHandsForVideo(landmarker, videoEl, now) : { landmarks: [], handedness: [] };
         const hands = res.landmarks || [];
         const conf = getHandDetectionConfidence(res);
         liveHands = hands.length;
@@ -535,9 +545,12 @@
 
   .rec-cam-stage video {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0.001;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform: scaleX(-1);
+    z-index: 1;
     pointer-events: none;
   }
   .rec-cam-stage canvas {
@@ -546,6 +559,8 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    z-index: 2;
+    pointer-events: none;
   }
 
   .rec-cam-empty {

@@ -115,6 +115,8 @@
 
   let cameraActive = $state(false);
   let facingMode = $state('user'); // 'user' | 'environment'
+  let videoDevices = $state([]);
+  let selectedDeviceId = $state('');
   let activeSlot = $state(-1);
   let detectedBadge = $state('Siap');
   let bisindoLetter = $state('');
@@ -158,6 +160,7 @@
   const particles = [];
 
   // Recorder & Web Audio pipeline
+  let recCanvas = null;
   let mediaRecorder = null;
   let recordedChunks = [];
   let recTimerId = 0;
@@ -635,22 +638,43 @@
     ctx.restore();
   }
 
-  async function startCamera(nextFacing = facingMode) {
+  async function refreshVideoDevices(activeStream = null) {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      videoDevices = devices.filter((d) => d.kind === 'videoinput');
+      const track = activeStream?.getVideoTracks?.()[0];
+      const settings = track?.getSettings?.() || {};
+      if (settings.deviceId) selectedDeviceId = settings.deviceId;
+    } catch (_) {}
+  }
+
+  async function startCamera(opts = null) {
     stopCamera();
+    const nextFacing = typeof opts === 'string' ? opts : (opts?.facing || facingMode);
+    const nextDeviceId = typeof opts === 'object' && opts && 'deviceId' in opts ? opts.deviceId : selectedDeviceId;
     facingMode = nextFacing;
     try {
-      // Minta stream kamera langsung agar video tampil instan sambil MediaPipe dimuat
-      const media = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          facingMode: { ideal: facingMode },
-        },
-        audio: false,
-      });
+      const videoConstraints = nextDeviceId
+        ? { deviceId: { exact: nextDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: facingMode } };
+
+      let media;
+      try {
+        media = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+      } catch (_) {
+        media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+
+      if (!videoEl) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
       stream = media;
       videoEl.srcObject = media;
+      videoEl.muted = true;
       await videoEl.play();
+      refreshVideoDevices(media);
 
       syncCanvasSize();
       cameraActive = true;
@@ -675,7 +699,6 @@
 
       const renderLoop = (now) => {
         if (!stream || !canvasEl || !videoEl) return;
-        // Jadwalkan frame berikutnya duluan agar loop tidak pernah mati oleh error transien
         rafId = requestAnimationFrame(renderLoop);
 
         const dt = Math.min(48, Math.max(8, now - lastFrameMs));
@@ -689,25 +712,16 @@
         const mirrored = facingMode === 'user';
         const theme = COLOR_THEMES[colorTheme] || COLOR_THEMES.luka_hati;
 
+        // Bersihkan canvas FX transparan — <video> hardware-native tampil 100% langsung di belakangnya
+        ctx.clearRect(0, 0, cw, ch);
+
         const videoReady = videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0;
-        if (!videoReady) {
-          ctx.fillStyle = '#09090B';
-          ctx.fillRect(0, 0, cw, ch);
-          ctx.fillStyle = '#A1A1AA';
-          ctx.font = '500 13px "Inter", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('Menghubungkan kamera...', cw / 2, ch / 2);
-          return;
-        }
+        if (!videoReady) return;
 
-        // 1. Draw cover-cropped webcam video
-        drawCoverVideo(ctx, videoEl, cw, ch, mirrored);
-
-        // 2. Apply moody cinematic grade + radial vignette
+        // 1. Apply moody cinematic grade + radial vignette di atas video transparan
         drawMoodyGrade(ctx, cw, ch, theme);
 
-        // 3. Detect MediaPipe landmarks secara aman (monotonic timestamp + try/catch)
+        // 2. Detect MediaPipe landmarks secara aman (monotonic timestamp + try/catch)
         const res = landmarkerRef ? detectHandsForVideo(landmarkerRef, videoEl, now) : { landmarks: [] };
         const hands = res.landmarks || [];
         const vw = videoEl.videoWidth;
@@ -771,24 +785,34 @@
         } else {
           handVisible = false;
           candidateSlot = -1;
-          // Decay remaining trails cleanly
           for (const [k, buf] of tipTrails.entries()) {
             buf.shift();
             if (buf.length === 0) tipTrails.delete(k);
           }
         }
 
-        // 4. Floating micro-particles
+        // 3. Floating micro-particles
         updateAndDrawParticles(ctx, dtScale);
 
-        // 5. Kinetic lyric overlay drawn directly onto composite canvas
+        // 4. Kinetic lyric overlay drawn directly onto FX canvas
         drawKineticLyric(ctx, cw, ch, now, theme);
+
+        // 5. Saat merekam klip, gabungkan video + FX canvas ke offscreen recCanvas
+        if (isRecording && recCanvas) {
+          if (recCanvas.width !== cw || recCanvas.height !== ch) {
+            recCanvas.width = cw;
+            recCanvas.height = ch;
+          }
+          const rCtx = recCanvas.getContext('2d');
+          drawCoverVideo(rCtx, videoEl, cw, ch, mirrored);
+          rCtx.drawImage(canvasEl, 0, 0);
+        }
       };
 
       rafId = requestAnimationFrame(renderLoop);
     } catch (err) {
       console.error(err);
-      app.notify('Kamera tidak dapat diakses untuk Trend Cam.');
+      app.notify('Kamera tidak dapat diakses atau sedang dipakai aplikasi lain.');
     }
   }
 
@@ -802,6 +826,9 @@
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
     }
+    if (videoEl) {
+      videoEl.srcObject = null;
+    }
     tipTrails.clear();
     particles.length = 0;
     if (cameraActive) {
@@ -814,7 +841,13 @@
   function switchCamera() {
     const next = facingMode === 'user' ? 'environment' : 'user';
     facingMode = next;
-    if (cameraActive) startCamera(next);
+    selectedDeviceId = '';
+    if (cameraActive) startCamera({ facing: next, deviceId: '' });
+  }
+
+  function selectCameraDevice(id) {
+    selectedDeviceId = id;
+    if (cameraActive) startCamera({ deviceId: id });
   }
 
   // ==================== OPTIONAL LOCAL AUDIO PIPELINE ====================
@@ -909,7 +942,18 @@
       return;
     }
 
-    const canvasStream = canvasEl.captureStream(30);
+    if (!recCanvas) {
+      recCanvas = document.createElement('canvas');
+    }
+    recCanvas.width = canvasEl.width;
+    recCanvas.height = canvasEl.height;
+    const rCtx = recCanvas.getContext('2d');
+    if (videoEl && videoEl.readyState >= 2) {
+      drawCoverVideo(rCtx, videoEl, recCanvas.width, recCanvas.height, facingMode === 'user');
+    }
+    rCtx.drawImage(canvasEl, 0, 0);
+
+    const canvasStream = recCanvas.captureStream(30);
     const tracks = [...canvasStream.getVideoTracks()];
 
     // Gabungkan audio lokal ke klip jika pengguna memuat lagu
@@ -1013,6 +1057,18 @@
         </div>
 
         <div class="tc-bar-actions">
+          {#if cameraActive && videoDevices.length > 1}
+            <select
+              class="tc-cam-select mono"
+              value={selectedDeviceId}
+              onchange={(e) => selectCameraDevice(e.currentTarget.value)}
+              aria-label="Pilih perangkat kamera"
+            >
+              {#each videoDevices as dev, i}
+                <option value={dev.deviceId}>{dev.label || `Kamera ${i + 1}`}</option>
+              {/each}
+            </select>
+          {/if}
           {#if cameraActive}
             <button type="button" class="btn btn-sm" onclick={switchCamera} aria-label="Ganti kamera depan atau belakang">
               <Icon name="switch-camera" size={13} />
@@ -1089,7 +1145,15 @@
       <!-- Composite Canvas Stage -->
       <div class="tc-viewport-wrap">
         <div class="tc-viewport" class:portrait={aspectMode === '9:16'} class:landscape={aspectMode === '16:9'}>
-          <video bind:this={videoEl} autoplay playsinline muted></video>
+          <video
+            bind:this={videoEl}
+            autoplay
+            playsinline
+            muted
+            class="tc-live-video"
+            class:active={cameraActive}
+            class:mirrored={facingMode === 'user'}
+          ></video>
           <canvas bind:this={canvasEl}></canvas>
 
           {#if cameraActive}
@@ -1275,6 +1339,19 @@
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .tc-cam-select {
+    height: 30px;
+    max-width: 165px;
+    padding: 0 9px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    background: var(--bg-nested);
+    color: var(--ink);
+    font-size: 11px;
+    cursor: pointer;
   }
 
   .tc-fx-strip {
@@ -1366,13 +1443,24 @@
     aspect-ratio: 16 / 9;
   }
 
-  /* Jangan gunakan display:none agar Chrome/Safari tetap mendekode frame kamera 60fps */
-  .tc-viewport video {
+  /* Tampilkan <video> asli 100% langsung di belakang FX canvas transparan */
+  .tc-viewport video.tc-live-video {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0.001;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+    opacity: 0;
     pointer-events: none;
+  }
+
+  .tc-viewport video.tc-live-video.active {
+    opacity: 1;
+  }
+
+  .tc-viewport video.tc-live-video.mirrored {
+    transform: scaleX(-1);
   }
 
   .tc-viewport canvas {
@@ -1380,8 +1468,10 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    z-index: 2;
     display: block;
+    pointer-events: none;
   }
 
   .tc-live-hud {

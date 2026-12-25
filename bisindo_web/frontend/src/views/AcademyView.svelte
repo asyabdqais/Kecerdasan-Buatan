@@ -220,17 +220,27 @@
     selectLetter(letter);
   }
 
-  async function startCamera(nextFacing = facingMode) {
+  async function startCamera(nextFacing = null) {
     stopCamera();
-    facingMode = nextFacing;
+    facingMode = typeof nextFacing === 'string' ? nextFacing : facingMode;
     try {
-      const landmarker = await ensureMediaPipe('VIDEO', (msg) => app.notify(msg));
-      const media = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 400 }, facingMode: { ideal: facingMode } },
-        audio: false,
-      });
+      let media;
+      try {
+        media = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 400 }, facingMode: { ideal: facingMode } },
+          audio: false,
+        });
+      } catch (_) {
+        media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+      if (!videoEl) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
       stream = media;
       videoEl.srcObject = media;
+      videoEl.muted = true;
       await videoEl.play();
 
       cameraActive = true;
@@ -240,7 +250,18 @@
       holdPct = 0;
       passLock = false;
       liveTone = 'idle';
-      liveStatusText = `Peragakan huruf ${selectedLetter}...`;
+      liveStatusText = `Memuat MediaPipe · Peragakan huruf ${selectedLetter}...`;
+
+      let landmarker = null;
+      ensureMediaPipe('VIDEO', (msg) => app.notify(msg))
+        .then((lm) => {
+          landmarker = lm;
+          if (stream) liveStatusText = `Peragakan huruf ${selectedLetter}...`;
+        })
+        .catch((err) => {
+          console.error(err);
+          app.notify('Gagal memuat MediaPipe.');
+        });
 
       const loop = (now) => {
         if (!stream || !videoEl || !canvasEl) return;
@@ -254,15 +275,9 @@
         }
 
         const mirrored = facingMode === 'user';
-        ctx.save();
-        if (mirrored) {
-          ctx.translate(canvasEl.width, 0);
-          ctx.scale(-1, 1);
-        }
-        ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
-        ctx.restore();
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
-        const res = detectHandsForVideo(landmarker, videoEl, now);
+        const res = landmarker ? detectHandsForVideo(landmarker, videoEl, now) : { landmarks: [] };
         const hands = res.landmarks || [];
 
         if (ghostAllowedNow && activeGuide?.ghost_landmarks) {
@@ -368,6 +383,9 @@
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
+    }
+    if (videoEl) {
+      videoEl.srcObject = null;
     }
     cameraActive = false;
     app.cameraActive = false;
@@ -775,14 +793,22 @@
         </div>
 
         <div class="cam-stage">
-          <video bind:this={videoEl} autoplay playsinline muted></video>
+          <video
+            bind:this={videoEl}
+            autoplay
+            playsinline
+            muted
+            class="cam-live-video"
+            class:active={cameraActive}
+            class:mirrored={facingMode === 'user'}
+          ></video>
           <canvas bind:this={canvasEl} width="640" height="400"></canvas>
           <div class="hold-bar"><div class="hold-fill" style="width:{holdPct}%"></div></div>
 
           {#if !cameraActive && !hasPreviewPhoto}
             <div class="cam-empty">
               <h3>Uji langsung dengan kamera</h3>
-              <button class="pill-cta" onclick={startCamera}>
+              <button class="pill-cta" onclick={() => startCamera()}>
                 <span class="pill-cta-badge"><Icon name="camera" size={12} /></span>
                 <span>Aktifkan Kamera Latihan</span>
                 <Icon name="chevron-right" size={14} />
@@ -824,7 +850,7 @@
 
         <div class="method-row">
           {#if !cameraActive && hasPreviewPhoto}
-            <button class="btn btn-ink btn-sm" onclick={startCamera}>
+            <button class="btn btn-ink btn-sm" onclick={() => startCamera()}>
               <Icon name="camera" size={13} />
               <span>Buka Kamera</span>
             </button>
@@ -1268,19 +1294,33 @@
     margin-bottom: 14px;
   }
 
-  .cam-stage video {
+  .cam-stage video.cam-live-video {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0.001;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 1;
+    opacity: 0;
     pointer-events: none;
   }
+
+  .cam-stage video.cam-live-video.active {
+    opacity: 1;
+  }
+
+  .cam-stage video.cam-live-video.mirrored {
+    transform: scaleX(-1);
+  }
+
   .cam-stage canvas {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
+    z-index: 2;
+    pointer-events: none;
   }
 
   .hold-bar {
