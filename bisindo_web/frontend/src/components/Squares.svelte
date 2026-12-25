@@ -45,11 +45,13 @@
 
     let rafId = 0;
     let lastTime = performance.now();
+    let lastRenderAt = 0;
     let offsetX = 0;
     let offsetY = 0;
     let width = 1;
     let height = 1;
     let dpr = 1;
+    let isMobileViewport = window.innerWidth < 768;
     let visible = true;
 
     // Smoothed lit cells map: key -> opacity [0..1]
@@ -61,7 +63,9 @@
       // Measure CSS layout dimensions (pre-transform) so tilted parent fills cleanly
       width = Math.max(1, container.clientWidth || rect.width);
       height = Math.max(1, container.clientHeight || rect.height);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      isMobileViewport = window.innerWidth < 768;
+      // Keep DPR at 1 on mobile to preserve scroll & webcam FPS
+      dpr = isMobileViewport ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -95,7 +99,7 @@
     }
 
     function onPointerMove(e) {
-      if (!visible) return;
+      if (!visible || e.pointerType === 'touch') return;
       const pt = clientToLocal(e.clientX, e.clientY);
       if (!pt) return;
       const size = Math.max(12, squareSize);
@@ -174,7 +178,12 @@
     function render(now) {
       rafId = 0;
       if (!visible) return;
-      drawFrame(now);
+      // Throttle background grid to ~30fps on mobile phones to save battery & keep scroll buttery
+      const minFrameMs = isMobileViewport ? 33 : 0;
+      if (!minFrameMs || now - lastRenderAt >= minFrameMs) {
+        lastRenderAt = now;
+        drawFrame(now);
+      }
       // In reduced-motion mode, keep static grid visible without spinning RAF once hover fades out
       if (!reduceMotion || litCells.size > 0) {
         rafId = requestAnimationFrame(render);

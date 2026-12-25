@@ -666,8 +666,8 @@
         </div>
 
         <div class="cam-stage">
-          <video bind:this={videoEl} playsinline muted></video>
-          <canvas bind:this={canvasEl} width="640" height="400"></canvas>
+          <video bind:this={videoEl} autoplay playsinline muted></video>
+          <canvas bind:this={canvasEl} width="640" height="400" data-cursor="precision"></canvas>
           <div class="hold-bar"><div class="hold-fill" style="width:{holdPct}%"></div></div>
 
           {#if !cameraActive && !hasPreviewPhoto}
@@ -1342,7 +1342,25 @@
     .trainer-split { grid-template-columns: 1fr; }
   }
 
-  @media (max-width: 720px) {
-    .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 767px) {
+    .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 639px) {
+    .catalog-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .cam-stage,
+    .guide-frame,
+    .quiz-prompt {
+      aspect-ratio: 4 / 3;
+    }
+    .coach-switch {
+      min-height: 34px;
+    }
+    .cat-util-cta {
+      min-height: 44px;
+    }
   }
 </style>

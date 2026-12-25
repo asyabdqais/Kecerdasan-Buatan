@@ -287,7 +287,7 @@
 
           <!-- Camera Stage -->
           <div class="rec-cam-stage">
-            <video bind:this={videoEl} playsinline muted></video>
+            <video bind:this={videoEl} autoplay playsinline muted></video>
             <canvas bind:this={canvasEl} width="640" height="400"></canvas>
 
             {#if !cameraActive}
@@ -664,5 +664,29 @@
     .rec-body { grid-template-columns: 1fr; }
     .rec-right { border-left: none; padding-left: 0; border-top: 1px solid var(--line-subtle); padding-top: 16px; }
     .rec-letter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 680px) {
+    .rec-overlay {
+      align-items: flex-end;
+      padding: 0;
+    }
+    .rec-dialog {
+      max-height: 92dvh;
+      border-radius: 20px 20px 0 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .rec-head,
+    .rec-body {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    .rec-input {
+      height: 44px;
+      font-size: 16px;
+    }
+    .rec-cam-stage {
+      aspect-ratio: 4 / 3;
+    }
   }
 </style>

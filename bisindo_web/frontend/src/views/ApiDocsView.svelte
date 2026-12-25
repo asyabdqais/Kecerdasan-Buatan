@@ -298,7 +298,7 @@
     <!-- Left: Sticky Slim TOC Sidebar -->
     <aside class="docs-toc" aria-label="Daftar Endpoint">
       <div class="toc-inner">
-        <div class="label-xs" style="margin-bottom:10px;padding-left:10px;">Interactive Playground</div>
+        <div class="label-xs toc-group-lbl" style="margin-bottom:10px;padding-left:10px;">Interactive Playground</div>
         <button
           type="button"
           class="toc-link"
@@ -309,7 +309,7 @@
           <span>Try-It Console</span>
         </button>
 
-        <div class="label-xs" style="margin:18px 0 10px 0;padding-left:10px;">REST Endpoints</div>
+        <div class="label-xs toc-group-lbl" style="margin:18px 0 10px 0;padding-left:10px;">REST Endpoints</div>
         {#each ENDPOINTS as ep}
           <button
             type="button"
@@ -814,11 +814,44 @@
   }
 
   @media (max-width: 1020px) {
-    .docs-layout { grid-template-columns: 1fr; }
+    .docs-layout { grid-template-columns: 1fr; gap: 16px; }
     .docs-toc { position: static; }
+    .toc-group-lbl { display: none; }
+    .toc-inner {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 8px;
+      gap: 6px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .toc-inner::-webkit-scrollbar { display: none; }
+    .toc-link {
+      width: auto;
+      flex-shrink: 0;
+      min-height: 38px;
+      padding: 6px 12px;
+      white-space: nowrap;
+    }
   }
 
   @media (max-width: 640px) {
     .param-row { grid-template-columns: 1fr; gap: 4px; }
+    .try-prism-inner {
+      height: 52px;
+      padding: 4px 4px 4px 12px;
+      gap: 8px;
+    }
+    .try-input {
+      font-size: 16px;
+    }
+    .try-submit {
+      height: 44px;
+      padding: 0 14px;
+    }
+    .code-pre {
+      font-size: 11px;
+    }
   }
 </style>

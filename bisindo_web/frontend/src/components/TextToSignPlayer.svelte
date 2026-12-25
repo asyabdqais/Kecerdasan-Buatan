@@ -543,4 +543,41 @@
     color: var(--action-ink);
     font-weight: 600;
   }
+
+  @media (max-width: 640px) {
+    .t2s-field {
+      min-width: 0;
+      width: 100%;
+      height: 44px;
+    }
+    .t2s-input {
+      font-size: 16px;
+    }
+    .t2s-presets {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .t2s-presets::-webkit-scrollbar {
+      display: none;
+    }
+    .preset-pill {
+      flex-shrink: 0;
+      min-height: 34px;
+      padding: 0 12px;
+    }
+    .t2s-stage {
+      aspect-ratio: 4 / 3;
+      max-height: 280px;
+    }
+    .t2s-controls {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .t2s-ctrl-left,
+    .t2s-ctrl-right {
+      justify-content: space-between;
+    }
+  }
 </style>

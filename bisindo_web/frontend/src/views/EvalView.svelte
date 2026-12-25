@@ -322,27 +322,29 @@
               <div style="font-size:12px;color:var(--ink-muted);margin-bottom:10px;">
                 Baris = Asli · Kolom = Prediksi
               </div>
-              <div class="cm-grid">
-                <div class="cm-hdr">A\P</div>
-                {#each classes as c}
-                  <div class="cm-hdr">{c}</div>
-                {/each}
-
-                {#each cm as row, rIdx}
-                  <div class="cm-hdr">{classes[rIdx]}</div>
-                  {#each row as val, cIdx}
-                    <button
-                      class="cm-cell"
-                      class:selected={inspected && inspected.r === rIdx && inspected.c === cIdx}
-                      style={cellStyle(rIdx, cIdx, val)}
-                      onmouseenter={() => inspectCell(rIdx, cIdx, val)}
-                      onclick={() => inspectCell(rIdx, cIdx, val)}
-                      title={`Asli: ${classes[rIdx]} | Prediksi: ${classes[cIdx]} | Jumlah: ${val}`}
-                    >
-                      {val}
-                    </button>
+              <div class="cm-scroll-wrap">
+                <div class="cm-grid">
+                  <div class="cm-hdr cm-hdr-sticky">A\P</div>
+                  {#each classes as c}
+                    <div class="cm-hdr">{c}</div>
                   {/each}
-                {/each}
+
+                  {#each cm as row, rIdx}
+                    <div class="cm-hdr cm-hdr-sticky">{classes[rIdx]}</div>
+                    {#each row as val, cIdx}
+                      <button
+                        class="cm-cell"
+                        class:selected={inspected && inspected.r === rIdx && inspected.c === cIdx}
+                        style={cellStyle(rIdx, cIdx, val)}
+                        onmouseenter={() => inspectCell(rIdx, cIdx, val)}
+                        onclick={() => inspectCell(rIdx, cIdx, val)}
+                        title={`Asli: ${classes[rIdx]} | Prediksi: ${classes[cIdx]} | Jumlah: ${val}`}
+                      >
+                        {val}
+                      </button>
+                    {/each}
+                  {/each}
+                </div>
               </div>
 
               <div class="cm-inspector">
@@ -544,10 +546,18 @@
     align-items: start;
   }
 
+  .cm-scroll-wrap {
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .cm-grid {
     display: grid;
-    grid-template-columns: 28px repeat(11, minmax(0, 1fr));
+    grid-template-columns: 28px repeat(11, minmax(34px, 1fr));
     gap: 2.5px;
+    min-width: 432px;
     max-width: 472px;
     font-family: var(--font-mono);
     font-size: 10.5px;
@@ -559,6 +569,13 @@
     height: 22px;
     color: var(--ink-muted);
     font-weight: 500;
+  }
+
+  .cm-hdr-sticky {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--bg-surface);
   }
 
   .cm-cell {
@@ -596,6 +613,12 @@
   }
 
   @media (max-width: 1080px) {
-    .kpi-strip-3, .eval-split, .cm-split { grid-template-columns: 1fr; }
+    .kpi-strip-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .eval-split, .cm-split { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 600px) {
+    .kpi-strip-3 { grid-template-columns: 1fr; gap: 10px; }
+    .table-frame .ledger-table { min-width: 440px; }
   }
 </style>

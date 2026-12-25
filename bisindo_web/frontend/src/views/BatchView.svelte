@@ -215,7 +215,8 @@
         <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">{statusText}</span>
       </div>
 
-      <div class="table-scroll">
+      <!-- Desktop Table View (>= 720px) -->
+      <div class="table-scroll desktop-batch-table">
         <table class="ledger-table">
           <thead>
             <tr>
@@ -263,6 +264,43 @@
             {/if}
           </tbody>
         </table>
+      </div>
+
+      <!-- Mobile Stacked Result Cards (< 720px) -->
+      <div class="mobile-batch-cards">
+        {#if filteredRows.length === 0}
+          <div class="batch-empty-cell">
+            {rows.length === 0 ? 'Belum ada berkas.' : 'Tidak ada sampel pada filter ini.'}
+          </div>
+        {:else}
+          {#each filteredRows as r}
+            {@const oodCls = r.ood_status === 'IN_DISTRIBUTION' ? 'tag-ok' : r.ood_status === 'BORDERLINE' ? 'tag-warn' : 'tag-err'}
+            <div class="mb-card">
+              <div class="mb-card-top">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                  <span class="mb-pred">{r.prediction}</span>
+                  <div style="min-width:0;">
+                    <div class="mb-file mono">{r.filename}</div>
+                    <div class="mb-meta mono">
+                      Asli: <strong>{r.expected_label || '—'}</strong> · {r.confidence.toFixed(1)}% · KNN {r.knn} / SVM {r.svm}
+                    </div>
+                  </div>
+                </div>
+                {#if r.is_match === true}
+                  <span class="tag tag-ok">Benar</span>
+                {:else if r.is_match === false}
+                  <span class="tag tag-err">Meleset</span>
+                {:else}
+                  <span class="tag">Tanpa Label</span>
+                {/if}
+              </div>
+              <div class="mb-card-foot">
+                <span class="tag {r.hand_valid ? 'tag-ok' : 'tag-warn'} mono">{r.detected_hands}/{r.expected_hands}T</span>
+                <span class="tag {oodCls}">{r.ood_status}</span>
+              </div>
+            </div>
+          {/each}
+        {/if}
       </div>
     </ObsidianCard>
   </section>
@@ -369,6 +407,63 @@
     color: var(--ink-muted);
   }
 
+  .mobile-batch-cards {
+    display: none;
+  }
+
+  .mb-card {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mb-card:last-child { border-bottom: none; }
+
+  .mb-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mb-pred {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--bg-nested);
+    border: 1px solid var(--line);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent-text);
+  }
+
+  .mb-file {
+    font-size: 12px;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mb-meta {
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .mb-card-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dropzone-shell:hover,
     .dropzone-shell.prism-active {
@@ -377,8 +472,21 @@
   }
 
   @media (max-width: 720px) {
+    .dropzone {
+      padding: 28px 16px;
+    }
     .table-head {
       padding: 16px;
+    }
+    .desktop-batch-table {
+      display: none;
+    }
+    .mobile-batch-cards {
+      display: block;
+    }
+    .kpi-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 10px;
     }
   }
 </style>

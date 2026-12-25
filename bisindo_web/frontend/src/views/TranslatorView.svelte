@@ -36,6 +36,7 @@
   let hasVisual = $state(false);
   let autoCommit = $state(true);
   let mirrorView = $state(true);
+  let facingMode = $state('user'); // 'user' | 'environment'
   let showXaiOverlay = $state(true);
   let showGhostPose = $state(false);
   let ghostLetter = $state('A');
@@ -127,13 +128,14 @@
     }
   }
 
-  async function startWebcam() {
+  async function startWebcam(nextFacing = facingMode) {
     stopWebcam();
     inputMode = 'webcam';
+    facingMode = nextFacing;
     try {
       const landmarker = await ensureMediaPipe('VIDEO', (msg) => app.notify(msg));
       const media = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 960 }, height: { ideal: 600 }, facingMode: 'user' },
+        video: { width: { ideal: 960 }, height: { ideal: 600 }, facingMode: { ideal: facingMode } },
         audio: false,
       });
       stream = media;
@@ -217,6 +219,15 @@
     } catch (err) {
       console.error(err);
       app.notify('Kamera tidak tersedia. Gunakan Unggah Foto, Simulasi, atau Teks → Isyarat.');
+    }
+  }
+
+  function switchCamera() {
+    const next = facingMode === 'user' ? 'environment' : 'user';
+    facingMode = next;
+    mirrorView = next === 'user';
+    if (cameraActive) {
+      startWebcam(next);
     }
   }
 
@@ -445,12 +456,22 @@
               </div>
               <div class="stage-bar-actions">
                 {#if cameraActive}
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    onclick={switchCamera}
+                    title={facingMode === 'user' ? 'Ganti ke kamera belakang' : 'Ganti ke kamera depan'}
+                    aria-label="Ganti kamera depan atau belakang"
+                  >
+                    <Icon name="switch-camera" size={13} />
+                    <span>{facingMode === 'user' ? 'Belakang' : 'Depan'}</span>
+                  </button>
                   <button class="btn btn-danger btn-sm" onclick={stopWebcam}>
                     <Icon name="stop" size={12} />
                     <span>Matikan</span>
                   </button>
                 {:else if hasVisual}
-                  <button class="btn btn-ink btn-sm" onclick={startWebcam}>
+                  <button class="btn btn-ink btn-sm" onclick={() => startWebcam()}>
                     <Icon name="camera" size={13} />
                     <span>Kamera</span>
                   </button>
@@ -509,8 +530,8 @@
 
             <!-- Camera / Visual Viewport -->
             <div class="viewport">
-              <video bind:this={videoEl} playsinline muted></video>
-              <canvas bind:this={canvasEl} width="960" height="600"></canvas>
+              <video bind:this={videoEl} autoplay playsinline muted></video>
+              <canvas bind:this={canvasEl} width="960" height="600" data-cursor="precision"></canvas>
 
               {#if cameraActive && framingWarning}
                 <div class="stage-pill-warn" transition:fade={{ duration: 150 }}>
@@ -1412,8 +1433,46 @@
     .studio-grid { grid-template-columns: 1fr; }
   }
 
-  @media (max-width: 720px) {
-    .reading-hero { grid-template-columns: 1fr; justify-items: center; }
-    .reading-info { width: 100%; }
+  @media (max-width: 640px) {
+    .viewport {
+      aspect-ratio: 4 / 3;
+    }
+    .empty-stage {
+      padding: 18px 14px;
+    }
+    .empty-stage h2 {
+      font-size: 20px;
+      margin-bottom: 14px;
+    }
+    .btn-stage {
+      min-height: 44px;
+    }
+    .reading-hero {
+      grid-template-columns: 78px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .letter-ring-wrap {
+      width: 76px;
+      height: 76px;
+    }
+    .commit-svg {
+      width: 76px;
+      height: 76px;
+    }
+    .reading-letter-ring {
+      font-size: 38px;
+    }
+    .pill-switch,
+    .ghost-select {
+      min-height: 36px;
+    }
+    .obs-toggle-wrap {
+      min-height: 38px;
+    }
+    .composer-foot {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 </style>

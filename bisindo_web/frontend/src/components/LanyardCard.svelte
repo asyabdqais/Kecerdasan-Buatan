@@ -95,10 +95,13 @@
     return value;
   }
 
+  let isTouchPress = false;
+
   function handlePointerDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     clearTimeout(releaseTimer);
     isPointerDown = true;
+    isTouchPress = e.pointerType === 'touch';
     isDragging = false;
     maxMoveDist = 0;
     startClientX = e.clientX;
@@ -106,21 +109,27 @@
     lastClientX = e.clientX;
     lastMoveTime = performance.now();
 
-    cardEl?.setPointerCapture?.(e.pointerId);
+    // On touchscreens, do NOT capture pointer so native vertical scrolling & horizontal swipe work smoothly
+    if (!isTouchPress) {
+      cardEl?.setPointerCapture?.(e.pointerId);
+    }
   }
 
   function handlePointerMove(e) {
     if (!isPointerDown || reduceMotion) return;
+    const rawX = e.clientX - startClientX;
+    const rawY = e.clientY - startClientY;
+    const dist = Math.hypot(rawX, rawY);
+    if (dist > maxMoveDist) maxMoveDist = dist;
+
+    // On touchscreens, keep tap-to-flip crisp without hijacking vertical scroll
+    if (isTouchPress) return;
+
     const now = performance.now();
     const dt = Math.max(8, now - lastMoveTime);
     const vx = ((e.clientX - lastClientX) / dt) * 16;
     lastClientX = e.clientX;
     lastMoveTime = now;
-
-    const rawX = e.clientX - startClientX;
-    const rawY = e.clientY - startClientY;
-    const dist = Math.hypot(rawX, rawY);
-    if (dist > maxMoveDist) maxMoveDist = dist;
 
     if (maxMoveDist < DRAG_THRESHOLD_PX) return;
 
@@ -150,13 +159,18 @@
   function handlePointerUp(e) {
     if (!isPointerDown) return;
     isPointerDown = false;
-    cardEl?.releasePointerCapture?.(e.pointerId);
+    if (!isTouchPress) {
+      cardEl?.releasePointerCapture?.(e.pointerId);
+    }
 
-    // Genuine click/tap (< 6px drag movement) -> flip 3D card without lanyard snap
-    if (maxMoveDist < DRAG_THRESHOLD_PX) {
+    const tapLimit = isTouchPress ? 10 : DRAG_THRESHOLD_PX;
+    // Genuine click/tap -> flip 3D card without lanyard snap
+    if (maxMoveDist < tapLimit) {
       toggleFlip();
       return;
     }
+
+    if (isTouchPress) return;
 
     // Was a drag -> lively pendulum snap-back WITHOUT flipping
     isDragging = false;
@@ -280,6 +294,7 @@
         bind:this={cardEl}
         role="button"
         tabindex="0"
+        data-cursor="grab"
         aria-pressed={isFlipped}
         aria-label="Kartu Kontributor {contributor.name} — {contributor.roleTag}. Klik untuk balik atau tarik lanyard."
         class="badge-drag-host"
@@ -610,6 +625,18 @@
     perspective: 1200px;
     width: 100%;
     height: 432px;
+  }
+
+  @media (pointer: coarse), (max-width: 639px) {
+    .badge-drag-host {
+      touch-action: pan-y;
+    }
+    .drop-wrapper {
+      max-width: 300px;
+    }
+    .flip-scene {
+      height: 416px;
+    }
   }
 
   .flip-rotor {

@@ -14,6 +14,24 @@
   let startIndex = $state(0);
   let reduceMotion = $state(false);
   let slideImpulse = $state({ dir: 0, seq: 0 });
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+
+  function handleTouchStart(e) {
+    if (e.touches.length !== 1) return;
+    swipeStartX = e.touches[0].clientX;
+    swipeStartY = e.touches[0].clientY;
+  }
+
+  function handleTouchEnd(e) {
+    if (e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - swipeStartX;
+    const dy = e.changedTouches[0].clientY - swipeStartY;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (dx < 0) nextSlide();
+      else prevSlide();
+    }
+  }
 
   // Crisp spring glide along the top rail (stiffness: 220, damping: 26 feel)
   const slideSpring = new Spring(0, { stiffness: 0.14, damping: 0.56 });
@@ -165,8 +183,16 @@
         <span class="rail-cap"></span>
       </div>
 
-      <!-- Horizontal-Only Clipped Track with Generous Vertical Drag Clearance -->
-      <div class="rail-viewport" style="--vis-count: {visibleCount};">
+      <!-- Horizontal-Only Clipped Track with Generous Vertical Drag Clearance + Touch Swipe -->
+      <div
+        class="rail-viewport"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Kartu Kontributor"
+        style="--vis-count: {visibleCount};"
+        ontouchstart={handleTouchStart}
+        ontouchend={handleTouchEnd}
+      >
         <div
           class="rail-track"
           style="transform: translate3d(calc(-1 * (100% / {visibleCount}) * {slideSpring.current.toFixed(4)}), 0, 0);"
@@ -185,21 +211,41 @@
         </div>
       </div>
 
-      <!-- Minimal Bottom Progress Counter & Dot Pills -->
+      <!-- Bottom Progress Counter, Dots & Mobile Ergonomic Nav Buttons -->
       <div class="rail-meta">
         <span class="rail-counter tabular">{rangeLabel}</span>
-        <div class="rail-dots" role="tablist" aria-label="Posisi rel kontributor">
-          {#each Array(stopCount) as _, i}
-            <button
-              type="button"
-              class="rail-dot"
-              class:active={startIndex === i}
-              onclick={() => goToSlide(i)}
-              aria-label="Tampilkan posisi {i + 1}"
-              aria-selected={startIndex === i}
-              role="tab"
-            ></button>
-          {/each}
+        <div class="rail-nav-row">
+          <button
+            type="button"
+            class="mobile-rail-arrow"
+            disabled={startIndex <= 0}
+            onclick={prevSlide}
+            aria-label="Kartu sebelumnya"
+          >
+            <Icon name="chevron-left" size={18} />
+          </button>
+          <div class="rail-dots" role="tablist" aria-label="Posisi rel kontributor">
+            {#each Array(stopCount) as _, i}
+              <button
+                type="button"
+                class="rail-dot"
+                class:active={startIndex === i}
+                onclick={() => goToSlide(i)}
+                aria-label="Tampilkan posisi {i + 1}"
+                aria-selected={startIndex === i}
+                role="tab"
+              ></button>
+            {/each}
+          </div>
+          <button
+            type="button"
+            class="mobile-rail-arrow"
+            disabled={startIndex >= maxIndex}
+            onclick={nextSlide}
+            aria-label="Kartu berikutnya"
+          >
+            <Icon name="chevron-right" size={18} />
+          </button>
         </div>
       </div>
     </div>
@@ -416,6 +462,31 @@
     color: var(--ink-muted);
   }
 
+  .rail-nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .mobile-rail-arrow {
+    display: none;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-strong);
+    background: var(--bg-surface);
+    color: var(--ink);
+    place-items: center;
+    cursor: pointer;
+    transition: opacity 150ms ease, background 150ms ease;
+  }
+
+  .mobile-rail-arrow:disabled {
+    opacity: 0.28;
+    cursor: not-allowed;
+  }
+
   .rail-dots {
     display: flex;
     align-items: center;
@@ -460,18 +531,23 @@
 
   @media (max-width: 639px) {
     .contrib-section {
-      padding: 36px 12px 56px 12px;
+      padding: 32px 14px 48px 14px;
     }
     .carousel-shell {
-      padding: 0 42px;
+      padding: 0;
     }
     .side-arrow {
-      width: 36px;
-      height: 36px;
-      top: 290px;
+      display: none;
+    }
+    .mobile-rail-arrow {
+      display: inline-grid;
+    }
+    .rail-viewport {
+      padding-bottom: 48px;
+      margin-bottom: -18px;
     }
     .rail-item {
-      padding: 0 6px;
+      padding: 0 4px;
     }
   }
 </style>

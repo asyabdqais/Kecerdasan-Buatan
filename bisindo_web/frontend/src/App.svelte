@@ -13,6 +13,7 @@
   import EvalView from './views/EvalView.svelte';
   import ApiDocsView from './views/ApiDocsView.svelte';
   import DatasetRecorderModal from './components/DatasetRecorderModal.svelte';
+  import CustomCursor from './components/CustomCursor.svelte';
 
   let loadError = $state('');
   let reduceMotion = $state(false);
@@ -73,6 +74,9 @@
     </div>
   {/key}
 </main>
+
+<!-- Global Contextual Custom Cursor (Fine-Pointer Desktop Only) -->
+<CustomCursor />
 
 <!-- Global Dataset Contribution Studio (LOSO Burst Recorder) -->
 <DatasetRecorderModal />

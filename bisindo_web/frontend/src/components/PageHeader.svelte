@@ -176,6 +176,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
+    max-width: 100%;
+    min-width: 0;
   }
 
   @media (max-width: 720px) {
@@ -183,6 +185,10 @@
       padding: 20px 16px 18px 16px;
       flex-direction: column;
       align-items: flex-start;
+      gap: 14px;
+    }
+    .ph-actions {
+      width: 100%;
     }
   }
 </style>

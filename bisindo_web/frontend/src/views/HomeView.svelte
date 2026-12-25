@@ -382,11 +382,16 @@
                   bind:value={commandText}
                   type="text"
                   class="command-input"
-                  placeholder="Ketik huruf (A–L), 'kuis', 'pca', atau langsung mulai..."
+                  placeholder="Ketik A–L, 'kuis', 'pca', atau mulai..."
                   aria-label="Perintah cepat BISINDO"
                 />
                 <button type="submit" class="command-submit">
-                  <span>{commandText.trim() ? 'Analisis' : 'Mulai Kamera'}</span>
+                  {#if commandText.trim()}
+                    <span>Analisis</span>
+                  {:else}
+                    <span class="cta-full">Mulai Kamera</span>
+                    <span class="cta-short">Mulai</span>
+                  {/if}
                   <span class="cta-arrow" aria-hidden="true">→</span>
                 </button>
               </div>
@@ -1589,55 +1594,96 @@
     }
   }
 
+  .cta-short {
+    display: none;
+  }
+
   /* ==========================================================================
      Responsive Stack (< 1080px disables heavy 3D tilt & parallax cleanly)
      ========================================================================== */
   @media (max-width: 1079px) {
+    .hero-stage {
+      min-height: calc(100dvh - var(--header-h));
+    }
     .hero-layout {
       grid-template-columns: 1fr;
-      gap: 28px;
+      gap: 24px;
     }
     .hero-center {
       order: 1;
     }
+    .sketch-callout {
+      display: none !important;
+    }
+    .card-float {
+      animation: none !important;
+    }
+    :global(.hero-tilt-left),
+    :global(.hero-tilt-right) {
+      transform: none !important;
+    }
     .widget-col-left {
       order: 2;
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
     }
     .widget-col-right {
       order: 3;
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
     }
     .pillars-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   @media (max-width: 680px) {
     .hero-container {
-      padding: 44px 16px 52px 16px;
+      padding: 32px 16px 42px 16px;
+    }
+    .hero-headline {
+      font-size: clamp(34px, 9.2vw, 46px);
+      line-height: 1.06;
     }
     .command-inner {
       height: 54px;
-      padding: 5px 5px 5px 16px;
+      padding: 5px 5px 5px 14px;
+      gap: 8px;
+    }
+    .command-input {
+      font-size: 16px;
     }
     .command-submit {
       height: 44px;
-      padding: 0 16px;
+      padding: 0 15px;
       font-size: 13px;
+    }
+    .quick-pill {
+      min-height: 40px;
+      padding: 0 14px;
     }
     .widget-col-left,
     .widget-col-right,
     .pillars-grid {
       grid-template-columns: 1fr;
+      gap: 12px;
     }
     .section-wrap {
       padding: 20px 16px 0 16px;
     }
     .home-foot {
-      padding: 18px 16px 28px 16px;
+      padding: 18px 16px 24px 16px;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .cta-full {
+      display: none;
+    }
+    .cta-short {
+      display: inline;
     }
   }
 </style>

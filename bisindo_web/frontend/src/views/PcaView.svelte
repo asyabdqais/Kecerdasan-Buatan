@@ -267,13 +267,13 @@
     ctx.fillText(`PC2 (${pca.explained_variance[1]}% varians)`, 16, 20);
   }
 
-  function handleMouseMove(e) {
-    if (!canvasEl) return;
+  function pickNearestPoint(clientX, clientY, radius = 16) {
+    if (!canvasEl) return null;
     const rect = canvasEl.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
+    const mx = clientX - rect.left;
+    const my = clientY - rect.top;
     let nearest = null;
-    let best = 14;
+    let best = radius;
     for (const pt of screenPts) {
       const d = Math.hypot(pt.sx - mx, pt.sy - my);
       if (d < best) {
@@ -281,12 +281,24 @@
         nearest = pt;
       }
     }
-    hoverPt = nearest;
     if (nearest) {
       tipPos = {
-        x: Math.min(rect.width - 220, Math.max(10, mx + 12)),
-        y: Math.max(10, my - 34),
+        x: Math.min(Math.max(8, rect.width - 210), Math.max(8, mx + 10)),
+        y: Math.max(8, my - 38),
       };
+    }
+    return nearest;
+  }
+
+  function handleMouseMove(e) {
+    hoverPt = pickNearestPoint(e.clientX, e.clientY, 14);
+  }
+
+  function handlePointerDown(e) {
+    // Enable tap-to-inspect scatter points on mobile touchscreens
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      const hit = pickNearestPoint(e.clientX, e.clientY, 26);
+      hoverPt = hit && hoverPt && hit.id === hoverPt.id ? null : hit;
     }
   }
 </script>
@@ -345,7 +357,9 @@
       <div class="pca-frame">
         <canvas
           bind:this={canvasEl}
+          data-cursor="precision"
           onmousemove={handleMouseMove}
+          onpointerdown={handlePointerDown}
           onmouseleave={() => (hoverPt = null)}
         ></canvas>
         {#if hoverPt}
@@ -597,5 +611,33 @@
 
   @media (max-width: 1020px) {
     .pca-split { grid-template-columns: 1fr; }
+    .pca-frame { height: 420px; }
+  }
+
+  @media (max-width: 640px) {
+    .pca-frame { height: 340px; }
+    .pca-controls {
+      width: 100%;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 4px;
+    }
+    .pca-controls::-webkit-scrollbar { display: none; }
+    .ctrl-pill {
+      flex-shrink: 0;
+      min-height: 36px;
+    }
+    .legend-strip {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 4px;
+    }
+    .legend-strip::-webkit-scrollbar { display: none; }
+    .legend-btn {
+      flex-shrink: 0;
+      min-height: 36px;
+    }
   }
 </style>
