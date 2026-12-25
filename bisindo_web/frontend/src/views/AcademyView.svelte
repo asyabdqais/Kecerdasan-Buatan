@@ -19,22 +19,18 @@
   import TiltedCard from '../components/TiltedCard.svelte';
   import StarBorder from '../components/StarBorder.svelte';
   import SplitText from '../components/SplitText.svelte';
-  import SpeedGuessGame from '../components/SpeedGuessGame.svelte';
   import { reveal } from '../lib/reveal.js';
 
-  let mode = $state('practice'); // 'practice' | 'pairs' | 'quiz' | 'speed'
+  let mode = $state('practice'); // 'practice' | 'quiz'
   let selectedLetter = $state('A');
-  let selectedPairIdx = $state(0);
-  let pairSlot = $state(0); // 0 = pair[0], 1 = pair[1]
   let confirmReset = $state(false);
 
-  // Visual XAI + Ghost Pose Coaching Controls
   let showXaiOverlay = $state(true);
   let showGhostOverlay = $state(true);
   let liveFingers = $state([]);
 
   // Quiz 3-state machine: 'ready' | 'playing' | 'summary'
-  let quizType = $state('letters'); // 'letters' (5 random) | 'word' (VALID_WORDS)
+  let quizType = $state('letters'); // 'letters' | 'word'
   let quizWord = $state('');
   let quizPhase = $state('ready');
   let quizQuestions = $state([]);
@@ -42,7 +38,6 @@
   let quizResults = $state([]);
   let quizHintOpen = $state(false);
 
-  // Camera & Evaluation
   let cameraActive = $state(false);
   let hasPreviewPhoto = $state(false);
   let liveTone = $state('idle');
@@ -65,33 +60,15 @@
   let latestXaiFingers = null;
 
   const guides = $derived(app.bootstrap?.guides || []);
-  const guideMap = $derived(Object.fromEntries(guides.map((g) => [g.label, g])));
   const classes = $derived(app.bootstrap?.classes || []);
   const wordBank = $derived(app.bootstrap?.word_bank || ['BAIK', 'ADIK', 'BACA', 'HADIAH']);
-
-  // Fallback jika semua kelas 100% tanpa off-diagonal error
-  const confusedPairs = $derived.by(() => {
-    const fromApi = app.bootstrap?.confused_pairs || app.bootstrap?.evaluation?.confused_pairs || [];
-    if (fromApi.length > 0) return fromApi;
-    return [
-      { pair: ['B', 'H'], label: 'B ↔ H', errors: 0, diff_fingers: ['Telunjuk', 'Jari Tengah'], diff_summary: 'Bandingkan posisi jari horizontal tengah dan lengkungan telapak.' },
-      { pair: ['F', 'G'], label: 'F ↔ G', errors: 0, diff_fingers: ['Telunjuk', 'Ibu Jari'], diff_summary: 'Bandingkan posisi dua jari menempel pada F vs kepalan kait G.' },
-      { pair: ['C', 'L'], label: 'C ↔ L', errors: 0, diff_fingers: ['Jari Tengah', 'Jari Manis'], diff_summary: 'C melengkungkan kelima jari, sedangkan L membentuk sudut siku 90° ibu jari & telunjuk.' },
-    ];
-  });
-
-  const activePair = $derived(confusedPairs[Math.min(selectedPairIdx, Math.max(0, confusedPairs.length - 1))] || null);
-  const pairGuideA = $derived(activePair ? guideMap[activePair.pair[0]] || null : null);
-  const pairGuideB = $derived(activePair ? guideMap[activePair.pair[1]] || null : null);
 
   const activeGuide = $derived(guides.find((g) => g.label === selectedLetter) || guides[0] || null);
   const activeIndex = $derived(Math.max(0, guides.findIndex((g) => g.label === selectedLetter)));
   const quizScore = $derived(quizResults.filter((r) => r.passed).length);
   const quizMissed = $derived(quizResults.filter((r) => !r.passed).map((r) => r.target));
 
-  const ghostAllowedNow = $derived(
-    showGhostOverlay && (mode === 'practice' || mode === 'pairs' || quizHintOpen)
-  );
+  const ghostAllowedNow = $derived(showGhostOverlay && (mode === 'practice' || quizHintOpen));
 
   $effect(() => {
     const launch = app.academyLaunch;
@@ -103,15 +80,7 @@
       mode = 'quiz';
       if (launch.autoStartQuiz) startQuiz('letters');
       else quizPhase = 'ready';
-    } else if (launch.mode === 'speed') {
-      mode = 'speed';
-    } else if (launch.mode === 'pairs') {
-      mode = 'pairs';
-      if (activePair) {
-        pairSlot = 0;
-        selectedLetter = activePair.pair[0];
-      }
-    } else if (launch.mode === 'practice') {
+    } else {
       mode = 'practice';
       quizPhase = 'ready';
     }
@@ -132,24 +101,6 @@
     quizHintOpen = false;
     quizPhase = 'ready';
     showGhostOverlay = next !== 'quiz';
-
-    if (next === 'pairs' && activePair) {
-      pairSlot = 0;
-      selectedLetter = activePair.pair[0];
-    }
-  }
-
-  function pickConfusedPair(idx) {
-    selectedPairIdx = idx;
-    pairSlot = 0;
-    const p = confusedPairs[idx];
-    if (p) selectLetter(p.pair[0]);
-  }
-
-  function selectPairSide(slot) {
-    if (!activePair) return;
-    pairSlot = slot;
-    selectLetter(activePair.pair[slot]);
   }
 
   function selectLetter(letter) {
@@ -175,7 +126,7 @@
   function handleConfirmReset() {
     app.resetMastered();
     confirmReset = false;
-    app.notify('Progres penguasaan huruf direset ke 0/11.');
+    app.notify('Progres direset ke 0/11.');
   }
 
   function startQuiz(type = quizType, allLetters = false) {
@@ -196,11 +147,6 @@
     quizPhase = 'playing';
     showGhostOverlay = false;
     selectLetter(quizQuestions[0]);
-    app.notify(
-      quizWord
-        ? `Kuis eja kata "${quizWord}" dimulai — peragakan huruf demi huruf!`
-        : `Kuis ${quizQuestions.length} huruf dimulai — peragakan tanpa contekan!`
-    );
   }
 
   function launchFullQuizFromGrid() {
@@ -266,7 +212,7 @@
       holdPct = 0;
       passLock = false;
       liveTone = 'idle';
-      liveStatusText = `Arahkan tangan ke kamera untuk huruf ${selectedLetter}...`;
+      liveStatusText = `Peragakan huruf ${selectedLetter}...`;
 
       const loop = (now) => {
         if (!stream || !videoEl || !canvasEl) return;
@@ -323,7 +269,7 @@
                   const ratio = Math.min(1, (now - holdStart) / 900);
                   holdPct = Math.round(ratio * 100);
                   liveTone = 'ok';
-                  liveStatusText = `Tepat (${out.prediction} · ${out.confidence.toFixed(0)}%) — tahan sebentar...`;
+                  liveStatusText = `Tepat (${out.prediction} · ${out.confidence.toFixed(0)}%) — tahan...`;
 
                   if (ratio >= 1) {
                     passLock = true;
@@ -364,7 +310,7 @@
           latestXaiFingers = null;
           liveFingers = [];
           liveTone = 'idle';
-          liveStatusText = `Arahkan tangan ke kamera untuk huruf ${selectedLetter}...`;
+          liveStatusText = `Peragakan huruf ${selectedLetter}...`;
         }
 
         rafId = requestAnimationFrame(loop);
@@ -372,7 +318,7 @@
       rafId = requestAnimationFrame(loop);
     } catch (err) {
       console.error(err);
-      app.notify('Kamera latihan tidak dapat diakses. Gunakan Unggah Foto atau Simulasi.');
+      app.notify('Kamera tidak dapat diakses. Gunakan Unggah Foto atau Simulasi.');
     }
   }
 
@@ -404,21 +350,6 @@
     if (passed) {
       app.markMastered(target);
       playChime(880, 0.11);
-
-      // Di mode Pasangan Rawan Tertukar, otomatis bergantian ke huruf pasangan berikutnya
-      if (mode === 'pairs' && activePair) {
-        const nextSlot = pairSlot === 0 ? 1 : 0;
-        const nextLetter = activePair.pair[nextSlot];
-        setTimeout(() => {
-          if (mode === 'pairs') {
-            pairSlot = nextSlot;
-            selectedLetter = nextLetter;
-            holdStart = 0;
-            holdPct = 0;
-            app.notify(`Bagus! Sekarang bandingkan dengan huruf "${nextLetter}".`);
-          }
-        }, 900);
-      }
     } else {
       playChime(320, 0.12);
     }
@@ -430,7 +361,7 @@
 
   async function captureNow() {
     if (!latestFeatures) {
-      app.notify('Belum ada tangan terdeteksi di kamera.');
+      app.notify('Belum ada tangan terdeteksi.');
       return;
     }
     const out = await apiPredict(latestFeatures, latestHands, app.activeModel, selectedLetter);
@@ -486,47 +417,29 @@
   >
     {#snippet actions()}
       <div class="tabs" role="tablist">
-        <button class="tab-btn" class:active={mode === 'practice'} onclick={() => switchMode('practice')}>Latihan Terbimbing</button>
-        <button class="tab-btn" class:active={mode === 'pairs'} onclick={() => switchMode('pairs')}>Fokus Rawan Tertukar</button>
-        <button class="tab-btn" class:active={mode === 'quiz'} onclick={() => switchMode('quiz')}>Kuis &amp; Eja Kata</button>
-        <button class="tab-btn" class:active={mode === 'speed'} onclick={() => switchMode('speed')}>Tebak Kilat 30s</button>
+        <button class="tab-btn" class:active={mode === 'practice'} onclick={() => switchMode('practice')}>Latihan</button>
+        <button class="tab-btn" class:active={mode === 'quiz'} onclick={() => switchMode('quiz')}>Kuis</button>
       </div>
     {/snippet}
   </PageHeader>
 
   <input bind:this={fileInputEl} type="file" accept="image/*" hidden onchange={handlePhotoUpload} />
 
-  <!-- ==================== MODE TEBAK KILAT 30s ==================== -->
-  {#if mode === 'speed'}
-    <SpeedGuessGame onPracticeLetter={(ltr) => practiceLetterFromSummary(ltr)} />
-
   <!-- ==================== MODE KUIS: READY SCREEN ==================== -->
-  {:else if mode === 'quiz' && quizPhase === 'ready'}
+  {#if mode === 'quiz' && quizPhase === 'ready'}
     <section class="rail-band" in:fade={{ duration: 150 }}>
       <ObsidianCard mode="interactive" prism={true} padding="56px 32px" className="quiz-center-card">
-        <span class="label-xs" style="color:var(--accent-text);">Kuis Hafalan &amp; Eja Kata · VALID_WORDS</span>
+        <span class="label-xs" style="color:var(--accent-text);">Kuis Hafalan &amp; Eja Kata</span>
         <h2 class="ready-title">
           <SplitText text="Uji ingatan BISINDO tanpa contekan." splitBy="words" delay={55} />
         </h2>
-        <p class="ready-desc">
-          Pilih 5 huruf acak atau eja kata tanpa contekan.
-        </p>
+        <p class="ready-desc">Pilih 5 huruf acak atau eja kata tanpa contekan.</p>
 
         <div class="quiz-mode-picker">
-          <button
-            type="button"
-            class="qm-pill"
-            class:active={quizType === 'letters'}
-            onclick={() => (quizType = 'letters')}
-          >
+          <button type="button" class="qm-pill" class:active={quizType === 'letters'} onclick={() => (quizType = 'letters')}>
             5 Huruf Acak (A–L)
           </button>
-          <button
-            type="button"
-            class="qm-pill"
-            class:active={quizType === 'word'}
-            onclick={() => (quizType = 'word')}
-          >
+          <button type="button" class="qm-pill" class:active={quizType === 'word'} onclick={() => (quizType = 'word')}>
             Eja Kata ({wordBank.length} Kata)
           </button>
         </div>
@@ -547,7 +460,7 @@
     <section class="rail-band" in:fade={{ duration: 160 }}>
       <ObsidianCard mode="interactive" padding="56px 32px" className="quiz-center-card">
         <span class="label-xs">
-          {quizWord ? `Ringkasan Kuis Kata "${quizWord}"` : `Ringkasan Hasil Kuis (${quizQuestions.length} Soal)`}
+          {quizWord ? `Hasil Kuis "${quizWord}"` : `Hasil Kuis (${quizQuestions.length} Soal)`}
         </span>
         <div class="summary-score tabular">{quizScore} / {quizQuestions.length} <span class="summary-pct">({pct}%)</span></div>
         <p class="summary-verdict">
@@ -567,10 +480,9 @@
               class:pass={item.passed}
               class:fail={!item.passed}
               onclick={() => practiceLetterFromSummary(item.target)}
-              title={`Klik untuk berlatih huruf ${item.target}`}
             >
               <strong>{item.target}</strong>
-              <span>{item.passed ? '✓ Tepat' : item.skipped ? '— Dilewati' : `✗ Terbaca ${item.predicted}`}</span>
+              <span>{item.passed ? '✓ Tepat' : item.skipped ? '— Dilewati' : `✗ ${item.predicted}`}</span>
             </button>
           {/each}
         </div>
@@ -578,47 +490,17 @@
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
           {#if quizMissed.length > 0}
             <button class="btn btn-ink" onclick={() => practiceLetterFromSummary(quizMissed[0])}>
-              <span>Latih Huruf {quizMissed[0]} Sekarang</span>
+              <span>Latih Huruf {quizMissed[0]}</span>
               <Icon name="arrow-right" size={14} />
             </button>
           {/if}
-          <button class="btn" class:btn-ink={quizMissed.length === 0} onclick={() => startQuiz(quizType)}>Ulangi Kuis Baru</button>
+          <button class="btn" class:btn-ink={quizMissed.length === 0} onclick={() => startQuiz(quizType)}>Ulangi Kuis</button>
         </div>
       </ObsidianCard>
     </section>
 
-  <!-- ==================== ACTIVE WORKSPACE (Practice OR Confusable Pairs OR Quiz Playing) ==================== -->
+  <!-- ==================== ACTIVE WORKSPACE (Practice OR Quiz Playing) ==================== -->
   {:else}
-    {#if mode === 'pairs'}
-      <div class="pairs-bar-wrap rail-band">
-        <ObsidianCard mode="static" padding="14px 20px">
-          <div class="pairs-bar-inner">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span class="label-xs">Pasangan Rawan Tertukar:</span>
-              <div class="pair-pills">
-                {#each confusedPairs as p, idx}
-                  <button
-                    type="button"
-                    class="pair-pill mono"
-                    class:active={selectedPairIdx === idx}
-                    onclick={() => pickConfusedPair(idx)}
-                  >
-                    <span>{p.label}</span>
-                    {#if p.errors > 0}
-                      <small>{p.errors}×</small>
-                    {/if}
-                  </button>
-                {/each}
-              </div>
-            </div>
-            <span class="mono" style="font-size:11px;color:var(--ink-muted);">
-              Auto-ganti 0.9s
-            </span>
-          </div>
-        </ObsidianCard>
-      </div>
-    {/if}
-
     {#if mode === 'quiz' && quizPhase === 'playing'}
       <div class="quiz-bar-wrap rail-band">
         <ObsidianCard mode="static" padding="16px 22px 18px 22px">
@@ -663,183 +545,105 @@
     {/if}
 
     <section class="trainer-split rail-band">
-      <!-- Left: Target Guide (Practice) OR Side-by-Side Pair Comparison (Pairs) OR Exam Card (Quiz) -->
+      <!-- Left: Target Guide OR Exam Card -->
       <ObsidianCard mode="interactive" prism={mode === 'quiz' && quizPhase === 'playing'} padding="24px">
-        {#if mode === 'pairs' && activePair && pairGuideA && pairGuideB}
-          <div class="pane-head">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span class="pane-title">Bandingkan {activePair.label}</span>
-              {#if activePair.errors > 0}
-                <span class="tag tag-warn tabular">{activePair.errors}× error OOF</span>
-              {/if}
-            </div>
-            <div class="tabs">
-              <button type="button" class="tab-btn" class:active={pairSlot === 0} onclick={() => selectPairSide(0)}>
-                Latih {pairGuideA.label}
-              </button>
-              <button type="button" class="tab-btn" class:active={pairSlot === 1} onclick={() => selectPairSide(1)}>
-                Latih {pairGuideB.label}
-              </button>
-            </div>
+        {#if mode === 'quiz' && quizPhase === 'playing'}
+          <div class="quiz-card-progress" aria-label="Progres Kuis">
+            <div
+              class="quiz-card-progress-fill"
+              style="width:{Math.min(100, (quizResults.length / Math.max(1, quizQuestions.length)) * 100)}%"
+            ></div>
           </div>
+        {/if}
 
-          <!-- Side-by-Side Medoid A vs Medoid B -->
-          <div class="pair-compare-grid">
-            <button
-              type="button"
-              class="pair-card"
-              class:active={pairSlot === 0}
-              onclick={() => selectPairSide(0)}
-            >
-              <div class="pair-card-head">
-                <span class="pair-char">{pairGuideA.label}</span>
-                <span class="tag {pairSlot === 0 ? 'tag-ok' : ''}" style="font-size:10.5px;">
-                  {pairSlot === 0 ? 'Target Aktif' : `${pairGuideA.hands}T`}
-                </span>
-              </div>
-              <div class="pair-thumb">
-                <HandCanvas features={pairGuideA.medoid_features} width={300} height={220} />
-              </div>
-              <p class="pair-tip">{pairGuideA.tip}</p>
-            </button>
-
-            <button
-              type="button"
-              class="pair-card"
-              class:active={pairSlot === 1}
-              onclick={() => selectPairSide(1)}
-            >
-              <div class="pair-card-head">
-                <span class="pair-char">{pairGuideB.label}</span>
-                <span class="tag {pairSlot === 1 ? 'tag-ok' : ''}" style="font-size:10.5px;">
-                  {pairSlot === 1 ? 'Target Aktif' : `${pairGuideB.hands}T`}
-                </span>
-              </div>
-              <div class="pair-thumb">
-                <HandCanvas features={pairGuideB.medoid_features} width={300} height={220} />
-              </div>
-              <p class="pair-tip">{pairGuideB.tip}</p>
-            </button>
-          </div>
-
-          <!-- Highlighted Finger Differences -->
-          <div class="pair-diff-box">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-              <span class="label-xs">Perbedaan Jari Kunci:</span>
-              {#each activePair.diff_fingers || [] as df}
-                <span class="tag tag-accent">{df}</span>
-              {/each}
-            </div>
-            <p style="font-size:12.5px;color:var(--ink-secondary);line-height:1.5;">
-              {activePair.diff_summary}
-            </p>
-          </div>
-        {:else}
-          {#if mode === 'quiz' && quizPhase === 'playing'}
-            <div class="quiz-card-progress" aria-label="Progres Kuis">
-              <div
-                class="quiz-card-progress-fill"
-                style="width:{Math.min(100, (quizResults.length / Math.max(1, quizQuestions.length)) * 100)}%"
-              ></div>
-            </div>
-          {/if}
-
-          <div class="pane-head">
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span class="pane-title">Target Huruf: {selectedLetter}</span>
-              {#if activeGuide}
-                <span class="tag tag-accent">{activeGuide.hands} Tangan</span>
-              {/if}
-              {#if mode === 'practice' && app.mastered.includes(selectedLetter)}
-                <span class="tag tag-ok">✓ Dikuasai</span>
-              {/if}
-            </div>
-            {#if mode === 'quiz'}
-              <button
-                class="btn btn-ghost btn-sm"
-                onclick={() => {
-                  quizHintOpen = !quizHintOpen;
-                  if (quizHintOpen) showGhostOverlay = true;
-                }}
-              >
-                <Icon name="eye" size={13} />
-                <span>{quizHintOpen ? 'Tutup Petunjuk' : 'Buka Petunjuk'}</span>
-              </button>
+        <div class="pane-head">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="pane-title">Target Huruf: {selectedLetter}</span>
+            {#if activeGuide}
+              <span class="tag tag-accent">{activeGuide.hands} Tangan</span>
+            {/if}
+            {#if mode === 'practice' && app.mastered.includes(selectedLetter)}
+              <span class="tag tag-ok">✓ Dikuasai</span>
             {/if}
           </div>
-
-          {#if mode === 'quiz' && !quizHintOpen}
-            {#key `${quizIndex}-${selectedLetter}`}
-              <div class="quiz-prompt" in:fly={{ x: 24, duration: 200, easing: cubicOut }}>
-                <span class="label-xs">
-                  {quizWord ? `Eja Kata "${quizWord}" · Huruf #${quizIndex + 1}` : 'Peragakan Tanpa Contekan'}
-                </span>
-                <div class="prompt-glyph">{selectedLetter}</div>
-                <p class="prompt-sub">
-                  Gunakan <strong>{activeGuide?.hands || 1} tangan</strong>, lalu tahan 0.9s.
-                </p>
-                <button
-                  class="btn btn-sm"
-                  onclick={() => {
-                    quizHintOpen = true;
-                    showGhostOverlay = true;
-                  }}
-                >
-                  Butuh Petunjuk &amp; Ghost Pose?
-                </button>
-              </div>
-            {/key}
-          {:else if activeGuide}
-            {#key selectedLetter}
-              <div in:fly={{ x: 16, duration: 200, easing: cubicOut }}>
-                <div class="guide-frame">
-                  <HandCanvas
-                    features={activeGuide.medoid_features}
-                    width={640}
-                    height={400}
-                    subtitle={`GEOMETRI IDEAL HURUF ${activeGuide.label} (${activeGuide.hands} TANGAN)`}
-                  />
-                </div>
-                <div class="callout" style="margin-top:16px;">
-                  <strong>Panduan Posisi:</strong> {activeGuide.tip}
-                </div>
-              </div>
-            {/key}
+          {#if mode === 'quiz'}
+            <button
+              class="btn btn-ghost btn-sm"
+              onclick={() => {
+                quizHintOpen = !quizHintOpen;
+                if (quizHintOpen) showGhostOverlay = true;
+              }}
+            >
+              <Icon name="eye" size={13} />
+              <span>{quizHintOpen ? 'Tutup Petunjuk' : 'Petunjuk'}</span>
+            </button>
           {/if}
+        </div>
 
-          {#if mode === 'practice'}
-            <div class="nav-row">
-              <button class="btn btn-ghost btn-sm" onclick={() => stepLetter(-1)}>
-                <Icon name="chevron-left" size={13} />
-                <span>Sebelumnya</span>
-              </button>
-              <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">{activeIndex + 1} / {guides.length || 11}</span>
-              <button class="btn btn-ghost btn-sm" onclick={() => stepLetter(1)}>
-                <span>Berikutnya</span>
-                <Icon name="chevron-right" size={13} />
+        {#if mode === 'quiz' && !quizHintOpen}
+          {#key `${quizIndex}-${selectedLetter}`}
+            <div class="quiz-prompt" in:fly={{ x: 24, duration: 200, easing: cubicOut }}>
+              <span class="label-xs">
+                {quizWord ? `Eja Kata "${quizWord}" · Huruf #${quizIndex + 1}` : 'Peragakan Tanpa Contekan'}
+              </span>
+              <div class="prompt-glyph">{selectedLetter}</div>
+              <p class="prompt-sub">
+                Gunakan <strong>{activeGuide?.hands || 1} tangan</strong>, lalu tahan 0.9s.
+              </p>
+              <button
+                class="btn btn-sm"
+                onclick={() => {
+                  quizHintOpen = true;
+                  showGhostOverlay = true;
+                }}
+              >
+                Buka Petunjuk
               </button>
             </div>
-          {/if}
+          {/key}
+        {:else if activeGuide}
+          {#key selectedLetter}
+            <div in:fly={{ x: 16, duration: 200, easing: cubicOut }}>
+              <div class="guide-frame">
+                <HandCanvas
+                  features={activeGuide.medoid_features}
+                  width={640}
+                  height={400}
+                  subtitle={`GEOMETRI HURUF ${activeGuide.label} (${activeGuide.hands} TANGAN)`}
+                />
+              </div>
+              <div class="callout" style="margin-top:16px;">
+                <strong>Panduan:</strong> {activeGuide.tip}
+              </div>
+            </div>
+          {/key}
+        {/if}
+
+        {#if mode === 'practice'}
+          <div class="nav-row">
+            <button class="btn btn-ghost btn-sm" onclick={() => stepLetter(-1)}>
+              <Icon name="chevron-left" size={13} />
+              <span>Sebelumnya</span>
+            </button>
+            <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">{activeIndex + 1} / {guides.length || 11}</span>
+            <button class="btn btn-ghost btn-sm" onclick={() => stepLetter(1)}>
+              <span>Berikutnya</span>
+              <Icon name="chevron-right" size={13} />
+            </button>
+          </div>
         {/if}
       </ObsidianCard>
 
-      <!-- Right: Live Interactive Camera Trainer + Ghost Pose + Visual XAI Finger Coaching -->
+      <!-- Right: Live Interactive Camera Trainer -->
       <ObsidianCard mode="static" padding="24px">
         <div class="pane-head">
-          <span class="pane-title">
-            {mode === 'quiz'
-              ? 'Jawab Target Kuis'
-              : mode === 'pairs'
-                ? `Latih Target: Huruf ${selectedLetter}`
-                : 'Peragakan & Uji Langsung'}
-          </span>
+          <span class="pane-title">{mode === 'quiz' ? 'Jawab Target Kuis' : 'Peragakan & Uji'}</span>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <button
               type="button"
               class="coach-switch"
               class:on={showXaiOverlay}
               onclick={() => (showXaiOverlay = !showXaiOverlay)}
-              title="Warnai rantai jari real-time sesuai ketepatan XAI"
             >
               <span class="cs-dot" class:on={showXaiOverlay}></span>
               <span>XAI Jari</span>
@@ -849,7 +653,6 @@
               class="coach-switch"
               class:on={ghostAllowedNow}
               onclick={toggleQuizGhost}
-              title="Tampilkan Ghost Pose centroid huruf target di kamera"
             >
               <span class="cs-dot cyan" class:on={ghostAllowedNow}></span>
               <span>Ghost Pose</span>
@@ -913,9 +716,9 @@
             <span>Unggah Foto</span>
           </button>
           {#if mode !== 'quiz'}
-            <button class="btn btn-sm" onclick={() => testSimulated(true)}>Contoh Benar (Simulasi)</button>
+            <button class="btn btn-sm" onclick={() => testSimulated(true)}>Contoh Benar</button>
           {/if}
-          <button class="btn btn-sm" onclick={() => testSimulated(false)}>Uji Sampel Acak</button>
+          <button class="btn btn-sm" onclick={() => testSimulated(false)}>Sampel Acak</button>
         </div>
 
         {#if evalResult}
@@ -930,28 +733,12 @@
             </div>
             <p class="eval-tip">{evalResult.result.xai.coaching_tip}</p>
           </div>
-
-          <div class="label-xs" style="margin-bottom:10px;">Kesesuaian Per Jari (XAI)</div>
-          <div class="meter-list">
-            {#each evalResult.result.xai.regions as r}
-              {@const cls = r.match_pct >= 72 ? 'ok' : r.match_pct >= 48 ? 'warn' : 'err'}
-              <div>
-                <div class="meter-head">
-                  <span>{r.region}</span>
-                  <span class="mono">{r.match_pct.toFixed(1)}%</span>
-                </div>
-                <div class="meter-track">
-                  <div class="meter-fill {cls}" style="width:{Math.max(4, r.match_pct)}%"></div>
-                </div>
-              </div>
-            {/each}
-          </div>
         {/if}
       </ObsidianCard>
     </section>
   {/if}
 
-  <!-- ==================== SYMMETRICAL 6×2 CATALOG (11 LETTERS + 12TH QUIZ/RESET UTILITY TILE) ==================== -->
+  <!-- ==================== SYMMETRICAL 6×2 CATALOG ==================== -->
   {#if mode === 'practice'}
     <section class="catalog rail-band">
       <div class="catalog-head">
@@ -985,7 +772,6 @@
           </div>
         {/each}
 
-        <!-- 12th Symmetrical Utility Tile (Quiz CTA + Inline Confirm Reset Progress) -->
         <div class="cat-utility-tile" use:reveal={{ delay: 220 }}>
           <div class="cat-util-top">
             <span class="label-xs">Evaluasi Hafalan</span>
@@ -1024,106 +810,6 @@
 
 <style>
   :global(.quiz-center-card) { text-align: center; }
-
-  .pairs-bar-wrap { margin-bottom: 18px; }
-
-  .pairs-bar-inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .pair-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .pair-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 12px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: var(--bg-nested);
-    color: var(--ink-secondary);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
-  }
-
-  .pair-pill small {
-    font-size: 10px;
-    font-weight: 500;
-    color: var(--accent-text);
-  }
-
-  .pair-pill.active {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--ink);
-  }
-
-  .pair-compare-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
-
-  .pair-card {
-    padding: 12px;
-    border-radius: 12px;
-    border: 1px solid var(--line);
-    background: var(--bg-nested);
-    text-align: left;
-    color: var(--ink);
-    cursor: pointer;
-    transition: border-color 150ms ease, transform 150ms ease;
-  }
-
-  .pair-card:hover { border-color: var(--line-strong); transform: translateY(-1px); }
-  .pair-card.active { border-color: var(--ok); background: rgba(16, 185, 129, 0.05); }
-
-  .pair-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
-  }
-
-  .pair-char {
-    font-family: var(--font-display);
-    font-size: 26px;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  .pair-thumb {
-    aspect-ratio: 4 / 3;
-    border-radius: 9px;
-    border: 1px solid var(--line-subtle);
-    background: var(--bg-stage);
-    overflow: hidden;
-    margin-bottom: 8px;
-  }
-
-  .pair-tip {
-    font-size: 11.5px;
-    line-height: 1.45;
-    color: var(--ink-secondary);
-  }
-
-  .pair-diff-box {
-    padding: 12px 14px;
-    border-radius: 10px;
-    background: var(--bg-nested);
-    border: 1px solid var(--accent-border);
-  }
 
   .quiz-mode-picker {
     display: inline-flex;
@@ -1219,6 +905,7 @@
     display: grid;
     grid-template-columns: 1fr 1.08fr;
     gap: 20px;
+    padding-bottom: 24px;
   }
 
   .ready-title {
@@ -1374,7 +1061,6 @@
     margin-top: 16px;
   }
 
-  /* Camera Stage */
   .cam-stage {
     position: relative;
     aspect-ratio: 16 / 10;
@@ -1466,7 +1152,6 @@
   }
 
   .lf-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
-
   .lf-chip.optimal { border-color: var(--ok-border); color: var(--ok); }
   .lf-chip.optimal .lf-dot { background: #10B981; }
   .lf-chip.warning { border-color: var(--warn-border); color: var(--accent-text); }
@@ -1474,14 +1159,13 @@
   .lf-chip.error { border-color: var(--err-border); color: var(--err); }
   .lf-chip.error .lf-dot { background: #EF4444; }
 
-  .method-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .method-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 
   .eval-card {
     padding: 14px 16px;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--bg-nested);
-    margin-bottom: 16px;
   }
 
   .eval-card.pass { background: var(--ok-bg); border-color: var(--ok-border); }
@@ -1498,7 +1182,6 @@
 
   .eval-tip { font-size: 12.5px; color: var(--ink-secondary); line-height: 1.5; }
 
-  /* Symmetrical 6×2 Catalog Grid */
   .catalog { padding-bottom: 36px; }
 
   .catalog-head {
@@ -1567,7 +1250,6 @@
     color: var(--ink);
   }
 
-  /* 12th Symmetrical Utility Tile */
   .cat-utility-tile {
     padding: 16px;
     border-radius: var(--radius-card);
@@ -1585,12 +1267,7 @@
   }
 
   .cat-utility-tile:hover { border-color: var(--line-strong); }
-
-  .cat-util-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
+  .cat-util-top { display: flex; align-items: center; justify-content: space-between; }
 
   .cat-util-cta {
     width: 100%;
@@ -1667,6 +1344,5 @@
 
   @media (max-width: 720px) {
     .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .pair-compare-grid { grid-template-columns: 1fr; }
   }
 </style>

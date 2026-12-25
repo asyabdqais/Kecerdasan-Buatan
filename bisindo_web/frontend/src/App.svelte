@@ -12,7 +12,6 @@
   import PcaView from './views/PcaView.svelte';
   import EvalView from './views/EvalView.svelte';
   import ApiDocsView from './views/ApiDocsView.svelte';
-  import ContributorsView from './views/ContributorsView.svelte';
   import DatasetRecorderModal from './components/DatasetRecorderModal.svelte';
 
   let loadError = $state('');
@@ -70,8 +69,6 @@
         <EvalView />
       {:else if app.route === 'docs'}
         <ApiDocsView />
-      {:else if app.route === 'contributors'}
-        <ContributorsView />
       {/if}
     </div>
   {/key}

@@ -104,10 +104,10 @@
 
   function exportCsv() {
     if (rows.length === 0) return;
-    const hdr = ['File', 'Label_Asli', 'Prediksi', 'Keyakinan', 'KNN', 'SVM', 'RF', 'Tangan', 'Valid_Tangan', 'OOD', 'Cocok'];
+    const hdr = ['File', 'Label_Asli', 'Prediksi', 'Keyakinan', 'KNN', 'SVM', 'Tangan', 'Valid_Tangan', 'OOD', 'Cocok'];
     const lines = rows.map((r) =>
       [
-        r.filename, r.expected_label || '', r.prediction, r.confidence, r.knn, r.svm, r.rf,
+        r.filename, r.expected_label || '', r.prediction, r.confidence, r.knn, r.svm,
         `${r.detected_hands}/${r.expected_hands}`, r.hand_valid, r.ood_status, r.is_match ?? '',
       ].join(',')
     );
@@ -186,9 +186,9 @@
         <div class="kpi-sub">{summary.labeled_total ? `${summary.labeled_correct}/${summary.labeled_total} cocok kunci` : 'Tanpa label kunci'}</div>
       </GlareHover>
       <GlareHover padding="20px 22px">
-        <div class="label-xs">Konsensus 3/3</div>
+        <div class="label-xs">Konsensus 2/2</div>
         <div class="kpi-num tabular"><CountUp to={summary.unanimous} decimals={0} delay={180} />/{summary.total}</div>
-        <div class="kpi-sub">KNN, SVM, RF sepakat</div>
+        <div class="kpi-sub">KNN &amp; SVM sepakat</div>
       </GlareHover>
       <GlareHover padding="20px 22px">
         <div class="label-xs">Validasi Tangan</div>
@@ -223,7 +223,7 @@
               <th>Asli</th>
               <th>Prediksi</th>
               <th>Keyakinan</th>
-              <th>KNN / SVM / RF</th>
+              <th>KNN / SVM</th>
               <th>Tangan</th>
               <th>OOD Guard</th>
               <th>Status</th>
@@ -244,7 +244,7 @@
                   <td class="mono"><strong>{r.expected_label || '—'}</strong></td>
                   <td style="font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--accent-text);">{r.prediction}</td>
                   <td class="mono">{r.confidence.toFixed(1)}%</td>
-                  <td class="mono">{r.knn} / {r.svm} / {r.rf}</td>
+                  <td class="mono">{r.knn} / {r.svm}</td>
                   <td class="mono">
                     <span class="tag {r.hand_valid ? 'tag-ok' : 'tag-warn'}">{r.detected_hands}/{r.expected_hands}</span>
                   </td>

@@ -22,13 +22,13 @@
       curl: `curl -X GET ${apiOrigin}/api/health`,
       sampleResponse: `{
   "status": "online",
-  "boot_seconds": 1.14,
+  "boot_seconds": 0.48,
   "samples": 554,
   "classes": ["A", "B", "C", "D", "E", "F", "G", "H", "I", "K", "L"],
-  "models": ["ENSEMBLE", "RF", "SVM", "KNN"],
-  "cv_protocol": "LOSO | StratifiedKFold-5",
+  "models": ["SVM", "KNN"],
+  "cv_protocols": ["LOSO", "5-Fold"],
   "loso_active": false,
-  "n_subjects": null
+  "kfold_active": true
 }`,
     },
     {
@@ -43,20 +43,19 @@
   "cv_protocol": {
     "protocol": "StratifiedKFold-5",
     "loso_active": false,
-    "loso_ready": true,
-    "oof_correct": 540,
+    "kfold_active": true,
+    "oof_correct": 534,
     "oof_total": 554,
     "zero_leakage": true
   },
-  "confused_pairs": [
-    { "pair": ["B", "H"], "label": "B ↔ H", "errors": 2, "diff_fingers": ["Telunjuk", "Jari Tengah"] }
-  ],
   "evaluation": {
-    "models": { "ENSEMBLE": { "oof_accuracy": 97.47, "macro_f1": 96.51 } },
-    "per_subject": [{ "subject_id": "Fold 1", "accuracy": 97.30, "f1_macro": 96.20 }],
-    "subject_summary": { "mean_accuracy": 97.48, "std_accuracy": 1.05 }
-  },
-  "guides": [{ "label": "A", "hands": 2, "key_fingers": ["Telunjuk", "Ibu Jari"], "perfect_oof": true, "ghost_landmarks": { "hands": 2, "hand1": [...] } }]
+    "primary_model": "SVM",
+    "models": {
+      "SVM": { "oof_accuracy": 96.39, "macro_f1": 95.09 },
+      "KNN": { "oof_accuracy": 95.67, "macro_f1": 94.20 }
+    },
+    "cv_protocols": { "kfold5": { "active": true }, "loso": { "active": false } }
+  }
 }`,
     },
     {
@@ -67,11 +66,11 @@
       summary: 'Ambil 1 sampel acak dataset beserta hasil inferensi lengkap.',
       params: [
         { name: 'label', type: 'string?', desc: 'Filter huruf target A–L (opsional)' },
-        { name: 'active_model', type: 'string', desc: 'ENSEMBLE | RF | SVM | KNN (default: ENSEMBLE)' },
+        { name: 'active_model', type: 'string', desc: 'SVM | KNN (default: SVM)' },
         { name: 'target_label', type: 'string?', desc: 'Huruf target untuk coaching XAI latihan/kuis' },
       ],
-      tryPath: '/api/test-sample?label=K&active_model=ENSEMBLE',
-      curl: `curl -X GET "${apiOrigin}/api/test-sample?label=K&active_model=ENSEMBLE"`,
+      tryPath: '/api/test-sample?label=K&active_model=SVM',
+      curl: `curl -X GET "${apiOrigin}/api/test-sample?label=K&active_model=SVM"`,
       sampleResponse: `{
   "sample": { "sample_index": 412, "true_label": "K", "detected_hands": 2 },
   "result": {
@@ -116,10 +115,10 @@
       group: 'Inference',
       method: 'POST',
       path: '/api/predict',
-      summary: 'Inferensi real-time 4 model, XAI jari, OOD, dan PCA 2D.',
+      summary: 'Inferensi real-time KNN & SVM Linear, XAI jari, OOD, dan PCA 2D.',
       params: [
         { name: 'features', type: 'float[128]', desc: 'Vektor 128 fitur landmark tangan ternormalisasi' },
-        { name: 'active_model', type: 'string', desc: 'ENSEMBLE | RF | SVM | KNN' },
+        { name: 'active_model', type: 'string', desc: 'SVM | KNN (default: SVM)' },
         { name: 'detected_hands', type: 'int (0..2)', desc: 'Jumlah tangan terdeteksi MediaPipe' },
         { name: 'target_label', type: 'string?', desc: 'Opsional — aktifkan coaching XAI terhadap huruf target' },
       ],
@@ -127,26 +126,25 @@
   -H "Content-Type: application/json" \\
   -d '{
     "features": [0.0, 0.0, 0.0, "...128 floats..."],
-    "active_model": "ENSEMBLE",
+    "active_model": "SVM",
     "detected_hands": 2,
     "target_label": "K"
   }'`,
       sampleResponse: `{
   "prediction": "K",
-  "confidence": 92.4,
+  "confidence": 91.3,
   "margin": 0.812,
   "is_ambiguous": false,
-  "inference_ms": 14.2,
+  "inference_ms": 4.2,
   "top3": [
-    { "label": "K", "probability": 0.924 },
-    { "label": "F", "probability": 0.112 },
-    { "label": "B", "probability": 0.021 }
+    { "label": "K", "probability": 0.913 },
+    { "label": "F", "probability": 0.062 },
+    { "label": "B", "probability": 0.015 }
   ],
   "consensus": {
     "unanimous": true,
-    "knn": { "label": "K", "confidence": 85.1 },
     "svm": { "label": "K", "confidence": 91.3 },
-    "rf":  { "label": "K", "confidence": 98.0 }
+    "knn": { "label": "K", "confidence": 85.1 }
   },
   "ood_detail": {
     "is_ood": false,
@@ -158,8 +156,7 @@
   },
   "xai": {
     "fingers": [
-      { "group": "ibu_jari", "score": 84.2, "status": "optimal", "landmarks": [1,2,3,4], "tip": "..." },
-      { "group": "telunjuk", "score": 61.5, "status": "warning", "landmarks": [5,6,7,8], "tip": "..." }
+      { "group": "ibu_jari", "score": 84.2, "status": "optimal", "landmarks": [1,2,3,4], "tip": "..." }
     ]
   },
   "pca_point": { "x": -5.4731, "y": -2.7954 }
@@ -178,7 +175,7 @@
       curl: `curl -X POST ${apiOrigin}/api/predict-batch \\
   -H "Content-Type: application/json" \\
   -d '{
-    "active_model": "ENSEMBLE",
+    "active_model": "SVM",
     "items": [{ "filename": "A_siswa.jpg", "features": [...], "expected_label": "A" }]
   }'`,
       sampleResponse: `{
@@ -214,7 +211,7 @@
   }
 
   // Live Try-It Playground state
-  let tryPath = $state('/api/test-sample?label=A&active_model=ENSEMBLE');
+  let tryPath = $state('/api/test-sample?label=A&active_model=SVM');
   let tryLoading = $state(false);
   let tryStatus = $state(null);
   let tryLatency = $state(null);
@@ -352,7 +349,7 @@
                 bind:value={tryPath}
                 type="text"
                 class="try-input mono"
-                placeholder="/api/test-sample?label=A&active_model=ENSEMBLE"
+                placeholder="/api/test-sample?label=A&active_model=SVM"
                 aria-label="Endpoint path"
               />
               <Magnet padding={26} strength={6.5}>
@@ -367,7 +364,7 @@
           <div class="try-presets">
             <span class="label-xs">Coba cepat:</span>
             <button type="button" class="preset-btn mono" onclick={() => loadQuickTry('/api/health')}>/api/health</button>
-            <button type="button" class="preset-btn mono" onclick={() => loadQuickTry('/api/test-sample?label=A&active_model=ENSEMBLE')}>/api/test-sample?label=A</button>
+            <button type="button" class="preset-btn mono" onclick={() => loadQuickTry('/api/test-sample?label=A&active_model=SVM')}>/api/test-sample?label=A</button>
             <button type="button" class="preset-btn mono" onclick={() => loadQuickTry('/api/guides')}>/api/guides</button>
           </div>
 

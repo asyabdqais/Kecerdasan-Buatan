@@ -21,7 +21,7 @@ STATIC_DIR = BASE_DIR / "static"
 
 TEAM_INFO = {
     "title": "Isyarat · BISINDO Vision AI",
-    "subtitle": "Sistem Klasifikasi & Pembelajaran Isyarat Tangan BISINDO Berbasis 128-Dim Geometric Keypoints & Meta-Ensemble AI",
+    "subtitle": "Sistem Klasifikasi & Pembelajaran Isyarat Tangan BISINDO Berbasis 128-Dim Landmark, KNN & SVM Linear",
     "course": "UAS Kecerdasan Buatan — 2026",
     "institution": "Teknik Informatika • Fakultas Sains & Teknologi • UIN Sultan Syarif Kasim Riau",
     "members": [
@@ -49,10 +49,10 @@ app = FastAPI(
     title="Isyarat · BISINDO Vision AI — Inference & XAI API",
     description=(
         "REST API Inferensi Real-Time untuk Klasifikasi 11 Huruf Statis BISINDO (A–L tanpa J) "
-        "dengan Evaluasi LOSO / Out-of-Fold CV Bebas Kebocoran Data, 4 Model (KNN, SVM, Random Forest, Meta-Ensemble), "
+        "dengan Evaluasi LOSO & 5-Fold Cross-Validation Bebas Kebocoran Data, 2 Model (SVM Linear & KNN), "
         "Explainable OOD Diagnostics, Visual XAI Anatomi Jari, Ghost Pose Centroids, dan Proyeksi PCA 2D."
     ),
-    version="2.5.0",
+    version="2.6.0",
     lifespan=lifespan,
 )
 
@@ -79,8 +79,8 @@ class PredictRequest(BaseModel):
         description="Vektor 128 fitur landmark tangan ternormalisasi.",
     )
     active_model: str = Field(
-        default="ENSEMBLE",
-        description="Model utama: ENSEMBLE, KNN, SVM, atau RF.",
+        default="SVM",
+        description="Model utama: SVM (SVM Linear) atau KNN (K=1 Manhattan).",
     )
     detected_hands: Optional[int] = Field(
         default=None,
@@ -103,7 +103,7 @@ class BatchItem(BaseModel):
 
 class BatchPredictRequest(BaseModel):
     items: List[BatchItem] = Field(..., min_length=1, max_length=100)
-    active_model: str = Field(default="ENSEMBLE")
+    active_model: str = Field(default="SVM")
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"], tags=["System"])
@@ -115,9 +115,11 @@ def health() -> Dict[str, Any]:
         "boot_seconds": state.get("boot_seconds", 0.0),
         "samples": len(eng.df),
         "classes": CLASSES,
-        "models": ["ENSEMBLE", "RF", "SVM", "KNN"],
+        "models": ["SVM", "KNN"],
+        "cv_protocols": ["LOSO", "5-Fold"],
         "cv_protocol": proto.get("protocol"),
         "loso_active": proto.get("loso_active", False),
+        "kfold_active": proto.get("kfold_active", True),
         "n_subjects": proto.get("n_subjects"),
     }
 
@@ -143,7 +145,7 @@ def bootstrap() -> Dict[str, Any]:
 
 @app.post("/api/predict", tags=["Inference"])
 def predict(req: PredictRequest) -> Dict[str, Any]:
-    """Menjalankan inferensi 4 model + Konsensus + Top-3 Margin + Explainable OOD + Visual XAI Jari + PCA 2D."""
+    """Menjalankan inferensi KNN & SVM Linear + Konsensus 2 Model + Top-3 Margin + OOD + Visual XAI + PCA 2D."""
     eng = _get_engine()
     try:
         return eng.predict_vector(
@@ -203,8 +205,6 @@ def predict_batch(req: BatchPredictRequest) -> Dict[str, Any]:
                 "margin": pred["margin"],
                 "knn": pred["models"]["KNN"]["label"],
                 "svm": pred["models"]["SVM"]["label"],
-                "rf": pred["models"]["RF"]["label"],
-                "ensemble": pred["models"]["ENSEMBLE"]["label"],
                 "expected_label": item.expected_label.upper() if item.expected_label else None,
                 "is_match": is_match,
                 "latency_ms": pred["inference_ms"],
@@ -229,7 +229,7 @@ def predict_batch(req: BatchPredictRequest) -> Dict[str, Any]:
 @app.get("/api/test-sample", tags=["Demo Simulator"])
 def test_sample(
     label: Optional[str] = None,
-    active_model: str = "ENSEMBLE",
+    active_model: str = "SVM",
     target_label: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Mengambil sampel nyata dari dataset 554 sampel + hasil inferensi langsung."""

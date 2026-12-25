@@ -1,4 +1,4 @@
-"""Advanced BISINDO AI Engine: Leak-Free LOSO / OOF CV, 4-Model Meta-Ensemble, Visual XAI, OOD Diagnostics, Ghost Pose Centroids & PCA 2D."""
+"""BISINDO AI Engine: KNN (Manhattan) & SVM Linear, Leak-Free 5-Fold & LOSO CV, Visual XAI, OOD Diagnostics, Ghost Pose & PCA 2D."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import pandas as pd
 
 warnings.filterwarnings("ignore", category=FutureWarning, module="sklearn.svm")
 from sklearn.decomposition import PCA
-from sklearn.ensemble import IsolationForest, RandomForestClassifier
+from sklearn.ensemble import IsolationForest
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
 from sklearn.model_selection import LeaveOneGroupOut, StratifiedKFold
 from sklearn.neighbors import KNeighborsClassifier
@@ -31,6 +31,8 @@ from features import (
 )
 
 CSV_PATH = Path(__file__).with_name("landmarks.csv")
+MODEL_KEYS = ["SVM", "KNN"]
+DEFAULT_MODEL = "SVM"
 
 # Pemetaan indeks landmark (0..20) ke wilayah anatomis jari
 FINGER_GROUPS: Dict[str, List[int]] = {
@@ -77,10 +79,8 @@ def _build_estimator(name: str) -> Pipeline:
         est = KNeighborsClassifier(n_neighbors=1, metric="manhattan", weights="uniform")
     elif name == "SVM":
         est = SVC(kernel="linear", C=1.0, probability=True, random_state=42)
-    elif name == "RF":
-        est = RandomForestClassifier(n_estimators=300, random_state=42)
     else:
-        raise ValueError(f"Model tidak dikenal: {name}")
+        raise ValueError(f"Model tidak didukung: {name}. Gunakan KNN atau SVM.")
     return Pipeline([("scaler", StandardScaler()), ("clf", est)])
 
 
@@ -106,26 +106,11 @@ def _knn_soft_proba(per_class_dist: Dict[str, float], temperature: float = 28.0)
     return {c: float(p) for c, p in zip(CLASSES, probs)}
 
 
-def _ensemble_proba(
-    knn_p: Dict[str, float],
-    svm_p: Dict[str, float],
-    rf_p: Dict[str, float],
-    weights: Tuple[float, float, float] = (0.25, 0.35, 0.40),
-) -> Dict[str, float]:
-    w_k, w_s, w_r = weights
-    out = {}
-    for c in CLASSES:
-        out[c] = float(w_k * knn_p.get(c, 0.0) + w_s * svm_p.get(c, 0.0) + w_r * rf_p.get(c, 0.0))
-    total = sum(out.values()) or 1.0
-    return {c: v / total for c, v in out.items()}
-
-
 def _compute_loo_distance_thresholds(X_scaled: np.ndarray) -> Dict[str, float]:
     """Menghitung persentil jarak Manhattan Leave-One-Out pada matriks fitur terskala."""
     n = len(X_scaled)
     if n < 2:
         return {"median": 0.0, "p90": 0.0, "p95": 0.0, "p98": 0.0, "max": 0.0}
-    # Hitung L1 distance matrix secara vektorisasi (cepat untuk N ~ 554)
     diff = np.abs(X_scaled[:, None, :] - X_scaled[None, :, :]).sum(axis=2)
     np.fill_diagonal(diff, np.inf)
     loo_dists = diff.min(axis=1)
@@ -185,7 +170,7 @@ def _vector_to_ghost_landmarks(vec_128: np.ndarray, hands_count: int) -> Dict[st
 
 
 class BisindoAIEngine:
-    """Engine lengkap: Leak-Free LOSO/OOF CV, 4 model, OOD Diagnostics, Visual XAI, Ghost Pose & PCA 2D."""
+    """Engine BISINDO: KNN (K=1 Manhattan) & SVM Linear dengan Evaluasi Leak-Free 5-Fold + LOSO CV."""
 
     def __init__(
         self,
@@ -198,22 +183,22 @@ class BisindoAIEngine:
         self.X = self.df[FEATURE_COLUMNS].to_numpy(dtype=np.float64)
         self.y = self.df["label"].to_numpy(dtype=str)
 
-        # 1. Deteksi kolom subjek/signer untuk Leave-One-Subject-Out (LOSO) CV tanpa memalsukan grup
+        # 1. Deteksi kolom subjek/signer nyata untuk Leave-One-Subject-Out (LOSO) CV tanpa memalsukan grup
         self.subject_groups, self.subject_column = detect_subject_groups(self.df)
         self.loso_active = self.subject_groups is not None
 
-        # 2. Evaluasi Cross-Validation bebas data leakage (cached berdasarkan mtime & ukuran CSV)
+        # 2. Evaluasi Cross-Validation ganda (5-Fold Stratified + LOSO bila kolom subjek ada), bebas data leakage
         self.evaluation_report = (
             self._load_or_run_evaluation()
             if (use_cache and df_override is None)
             else self._run_full_evaluation()
         )
+        self.primary_model: str = str(self.evaluation_report.get("primary_model", DEFAULT_MODEL))
 
-        # 3. Latih 3 model final pada 100% dataset setelah evaluasi CV selesai untuk inferensi live maksimal
+        # 3. Latih 2 model final (KNN & SVM Linear) pada 100% dataset setelah evaluasi CV selesai
         self.models: Dict[str, Pipeline] = {
             "KNN": _build_estimator("KNN").fit(self.X, self.y),
             "SVM": _build_estimator("SVM").fit(self.X, self.y),
-            "RF": _build_estimator("RF").fit(self.X, self.y),
         }
 
         # 4. OOD / Anomaly Guard produksi (fit pada 100% data latih)
@@ -229,9 +214,10 @@ class BisindoAIEngine:
         self.X_pca = self.pca.fit_transform(self.X_scaled_all)
         self.pca_payload = self._build_pca_payload()
 
-        # 6. Global XAI Feature Importance dari Random Forest
-        rf_imp = self.models["RF"].named_steps["clf"].feature_importances_
-        self.global_xai = self._aggregate_region_importance(rf_imp)
+        # 6. Global XAI Feature Importance berbasis bobot hyperplane |w| SVM Linear
+        svm_coef = np.abs(self.models["SVM"].named_steps["clf"].coef_)
+        self.svm_feature_weights = np.mean(svm_coef, axis=0)
+        self.global_xai = self._aggregate_region_importance(self.svm_feature_weights)
 
         # 7. Centroid (untuk Ghost Pose & XAI) serta Medoid per kelas (untuk katalog spesimen)
         self.class_centroids: Dict[str, np.ndarray] = {}
@@ -265,9 +251,8 @@ class BisindoAIEngine:
 
     def _load_or_run_evaluation(self) -> Dict[str, Any]:
         cache_path = self.csv_path.with_name(".eval_cache.json")
-        # Gunakan SHA-256 isi CSV agar cache dari buildCommand Render tetap valid saat runtime
         csv_hash = hashlib.sha256(self.csv_path.read_bytes()).hexdigest()[:16]
-        sig = f"{csv_hash}:v4_polish_{int(self.loso_active)}"
+        sig = f"{csv_hash}:v5_knn_svm_dualcv_{int(self.loso_active)}"
         if cache_path.exists():
             try:
                 cached = json.loads(cache_path.read_text(encoding="utf-8"))
@@ -285,46 +270,34 @@ class BisindoAIEngine:
             pass
         return report
 
-    def _run_full_evaluation(self) -> Dict[str, Any]:
-        """Menjalankan Leave-One-Subject-Out (LOSO) CV jika kolom subjek tersedia,
-        atau fallback leak-free StratifiedKFold(5) out-of-fold jika kolom subjek tidak ada.
+    def _evaluate_splits(
+        self,
+        raw_splits: List[Tuple[np.ndarray, np.ndarray]],
+        fold_labels: List[str],
+        is_loso: bool,
+    ) -> Dict[str, Any]:
+        """Menjalankan evaluasi Out-of-Fold leak-free untuk KNN & SVM Linear pada sekumpulan split.
 
-        Setiap fold melatih StandardScaler, KNN, SVM, RF, Meta-Ensemble, PCA(2), dan
-        IsolationForest + threshold OOD SECARA KETAT hanya pada X_train (zero leakage).
+        Di setiap fold: StandardScaler, KNN, SVM Linear, PCA(2), dan IsolationForest + threshold OOD
+        dilatih SECARA KETAT hanya pada X_train (zero data leakage).
         """
         n_total = len(self.X)
-        model_keys = ["KNN", "SVM", "RF", "ENSEMBLE"]
-
-        if self.loso_active and self.subject_groups is not None:
-            splitter = LeaveOneGroupOut()
-            raw_splits = list(splitter.split(self.X, self.y, groups=self.subject_groups))
-            fold_labels = [str(self.subject_groups[te_idx[0]]) for _, te_idx in raw_splits]
-            n_subjects: Optional[int] = len(fold_labels)
-        else:
-            n_splits = min(5, int(self.df["label"].value_counts().min()))
-            n_splits = max(2, n_splits)
-            splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
-            raw_splits = list(splitter.split(self.X, self.y))
-            fold_labels = [f"Fold {i + 1}" for i in range(len(raw_splits))]
-            n_subjects = None
-
         oof_preds: Dict[str, np.ndarray] = {
-            k: np.empty(n_total, dtype=object) for k in model_keys
+            k: np.empty(n_total, dtype=object) for k in MODEL_KEYS
         }
-        fold_accs: Dict[str, List[float]] = {k: [] for k in model_keys}
-        fold_f1s: Dict[str, List[float]] = {k: [] for k in model_keys}
-        total_time_ms: Dict[str, float] = {k: 0.0 for k in model_keys}
-        per_subject_rows: List[Dict[str, Any]] = []
+        fold_accs: Dict[str, List[float]] = {k: [] for k in MODEL_KEYS}
+        fold_f1s: Dict[str, List[float]] = {k: [] for k in MODEL_KEYS}
+        total_time_ms: Dict[str, float] = {k: 0.0 for k in MODEL_KEYS}
+        per_split_rows: List[Dict[str, Any]] = []
         ood_in_dist_total = 0
 
-        for fold_idx, ((tr_i, te_i), subj_label) in enumerate(zip(raw_splits, fold_labels)):
+        for fold_idx, ((tr_i, te_i), split_label) in enumerate(zip(raw_splits, fold_labels)):
             Xtr, ytr = self.X[tr_i], self.y[tr_i]
             Xte, yte = self.X[te_i], self.y[te_i]
 
-            # Fit seluruh estimator & preprocessor HANYA pada fold latih (Zero Data Leakage)
+            # Fit seluruh estimator & preprocessor HANYA pada data latih fold ini
             m_knn = _build_estimator("KNN").fit(Xtr, ytr)
             m_svm = _build_estimator("SVM").fit(Xtr, ytr)
-            m_rf = _build_estimator("RF").fit(Xtr, ytr)
 
             fold_scaler = StandardScaler().fit(Xtr)
             Xtr_sc = fold_scaler.transform(Xtr)
@@ -339,7 +312,6 @@ class BisindoAIEngine:
             ).fit(Xtr_sc)
             fold_ood_th = _compute_loo_distance_thresholds(Xtr_sc)
 
-            # Evaluasi OOD leak-free pada fold uji
             iso_te = fold_iso.decision_function(Xte_sc)
             d_te_mat = np.abs(Xte_sc[:, None, :] - Xtr_sc[None, :, :]).sum(axis=2)
             nearest_te = d_te_mat.min(axis=1)
@@ -347,45 +319,19 @@ class BisindoAIEngine:
             fold_ood_in_dist = int(np.sum(in_dist_mask))
             ood_in_dist_total += fold_ood_in_dist
 
-            # Inferensi out-of-fold + pengukuran latensi per model
+            # Inferensi OOF KNN
             t0 = time.perf_counter()
             y_knn = m_knn.predict(Xte)
             total_time_ms["KNN"] += (time.perf_counter() - t0) * 1000.0
 
+            # Inferensi OOF SVM Linear
             t0 = time.perf_counter()
             y_svm = m_svm.predict(Xte)
-            svm_probs = m_svm.predict_proba(Xte)
             total_time_ms["SVM"] += (time.perf_counter() - t0) * 1000.0
 
-            t0 = time.perf_counter()
-            y_rf = m_rf.predict(Xte)
-            rf_probs = m_rf.predict_proba(Xte)
-            total_time_ms["RF"] += (time.perf_counter() - t0) * 1000.0
-
-            t0 = time.perf_counter()
-            svm_cls = list(m_svm.named_steps["clf"].classes_)
-            rf_cls = list(m_rf.named_steps["clf"].classes_)
-            svm_idx = {c: idx for idx, c in enumerate(svm_cls)}
-            rf_idx = {c: idx for idx, c in enumerate(rf_cls)}
-            ens_preds = []
-            for row_i in range(len(Xte)):
-                d_map, _ = _knn_class_distances(m_knn, Xte[row_i])
-                kp = _knn_soft_proba(d_map)
-                sp = {
-                    c: (float(svm_probs[row_i, svm_idx[c]]) if c in svm_idx else 0.0)
-                    for c in CLASSES
-                }
-                rp = {
-                    c: (float(rf_probs[row_i, rf_idx[c]]) if c in rf_idx else 0.0)
-                    for c in CLASSES
-                }
-                ep = _ensemble_proba(kp, sp, rp)
-                ens_preds.append(max(ep, key=ep.get))
-            y_ens = np.asarray(ens_preds, dtype=object)
-            total_time_ms["ENSEMBLE"] += (time.perf_counter() - t0) * 1000.0
-
-            fold_pred_map = {"KNN": y_knn, "SVM": y_svm, "RF": y_rf, "ENSEMBLE": y_ens}
+            fold_pred_map = {"SVM": y_svm, "KNN": y_knn}
             model_fold_acc: Dict[str, float] = {}
+            model_fold_f1: Dict[str, float] = {}
             for k, yp in fold_pred_map.items():
                 oof_preds[k][te_i] = yp
                 acc_val = float(accuracy_score(yte, yp))
@@ -393,28 +339,29 @@ class BisindoAIEngine:
                 fold_accs[k].append(acc_val)
                 fold_f1s[k].append(f1_val)
                 model_fold_acc[k] = round(acc_val * 100.0, 2)
+                model_fold_f1[k] = round(f1_val * 100.0, 2)
 
-            per_subject_rows.append(
+            per_split_rows.append(
                 {
-                    "subject_id": subj_label,
-                    "is_subject": bool(self.loso_active),
+                    "subject_id": split_label,
+                    "is_subject": bool(is_loso),
                     "fold_index": fold_idx + 1,
                     "n_samples": int(len(yte)),
-                    "correct": int(np.sum(y_ens == yte)),
-                    "accuracy": round(float(accuracy_score(yte, y_ens)) * 100.0, 2),
-                    "f1_macro": round(float(f1_score(yte, y_ens, average="macro", zero_division=0)) * 100.0, 2),
+                    "svm_correct": int(np.sum(y_svm == yte)),
+                    "knn_correct": int(np.sum(y_knn == yte)),
+                    "correct": int(np.sum(y_svm == yte)),
+                    "accuracy": model_fold_acc["SVM"],
+                    "f1_macro": model_fold_f1["SVM"],
                     "ood_in_dist_rate": round(fold_ood_in_dist / max(1, len(yte)) * 100.0, 1),
                     "pca_explained_var": fold_pca_var,
                     "model_accuracies": model_fold_acc,
+                    "model_f1s": model_fold_f1,
                 }
             )
 
-        # Agregasi metrik Out-Of-Fold (OOF) untuk keempat model
         labels_pretty = {
-            "KNN": "K-Nearest Neighbors (K=1, Manhattan)",
             "SVM": "Support Vector Machine (Linear, C=1)",
-            "RF": "Random Forest (300 Trees, Gini)",
-            "ENSEMBLE": "Soft-Voting Meta-Ensemble (KNN + SVM + RF)",
+            "KNN": "K-Nearest Neighbors (K=1, Manhattan)",
         }
 
         metrics_out: Dict[str, Any] = {}
@@ -423,7 +370,7 @@ class BisindoAIEngine:
         per_class_metrics: Dict[str, Dict[str, Dict[str, Any]]] = {}
         stability_buckets: Dict[str, Dict[str, Any]] = {}
 
-        for name in model_keys:
+        for name in MODEL_KEYS:
             y_pred = oof_preds[name].astype(str)
             oof_acc = float(accuracy_score(self.y, y_pred)) * 100.0
             oof_correct = int(np.sum(y_pred == self.y))
@@ -434,14 +381,15 @@ class BisindoAIEngine:
             avg_lat = total_time_ms[name] / max(1, n_total)
 
             metrics_out[name] = {
-                "name": name,
+                "name": "SVM Linear" if name == "SVM" else "KNN (K=1)",
+                "key": name,
                 "label": labels_pretty[name],
                 "cv_accuracy": round(float(np.mean(fold_accs[name])) * 100.0, 2),
                 "cv_std": round(float(np.std(fold_accs[name])) * 100.0, 2),
                 "f1_fold_mean": round(float(np.mean(fold_f1s[name])) * 100.0, 2),
                 "f1_fold_std": round(float(np.std(fold_f1s[name])) * 100.0, 2),
                 "oof_accuracy": round(oof_acc, 2),
-                "test_accuracy": round(oof_acc, 2),  # alias kompatibilitas
+                "test_accuracy": round(oof_acc, 2),
                 "macro_f1": round(macro_f1, 2),
                 "weighted_f1": round(weighted_f1, 2),
                 "macro_precision": round(macro_prec, 2),
@@ -494,130 +442,31 @@ class BisindoAIEngine:
                 "total_classes": len(CLASSES),
             }
 
-        # Ringkasan lintas subjek / fold (Mean ± Std)
-        ens_fold_accs_pct = [r["accuracy"] for r in per_subject_rows]
-        ens_fold_f1s_pct = [r["f1_macro"] for r in per_subject_rows]
-        best_row = max(per_subject_rows, key=lambda r: r["accuracy"])
-        worst_row = min(per_subject_rows, key=lambda r: r["accuracy"])
-        subject_summary = {
-            "mean_accuracy": round(float(np.mean(ens_fold_accs_pct)), 2),
-            "std_accuracy": round(float(np.std(ens_fold_accs_pct)), 2),
-            "mean_f1_macro": round(float(np.mean(ens_fold_f1s_pct)), 2),
-            "std_f1_macro": round(float(np.std(ens_fold_f1s_pct)), 2),
-            "min_accuracy": best_row["accuracy"] if len(per_subject_rows) == 1 else worst_row["accuracy"],
+        # Tentukan model terbaik pada protokol CV ini (SVM Linear vs KNN)
+        primary_key = max(MODEL_KEYS, key=lambda k: (metrics_out[k]["oof_accuracy"], metrics_out[k]["macro_f1"]))
+        for row in per_split_rows:
+            row["accuracy"] = row["model_accuracies"][primary_key]
+            row["f1_macro"] = row["model_f1s"][primary_key]
+            row["correct"] = row["svm_correct"] if primary_key == "SVM" else row["knn_correct"]
+
+        fold_accs_pct = [r["accuracy"] for r in per_split_rows]
+        fold_f1s_pct = [r["f1_macro"] for r in per_split_rows]
+        best_row = max(per_split_rows, key=lambda r: r["accuracy"])
+        worst_row = min(per_split_rows, key=lambda r: r["accuracy"])
+        summary = {
+            "primary_model": primary_key,
+            "mean_accuracy": round(float(np.mean(fold_accs_pct)), 2),
+            "std_accuracy": round(float(np.std(fold_accs_pct)), 2),
+            "mean_f1_macro": round(float(np.mean(fold_f1s_pct)), 2),
+            "std_f1_macro": round(float(np.std(fold_f1s_pct)), 2),
+            "min_accuracy": best_row["accuracy"] if len(per_split_rows) == 1 else worst_row["accuracy"],
             "max_accuracy": best_row["accuracy"],
             "best_subject": best_row["subject_id"],
             "worst_subject": worst_row["subject_id"],
         }
 
-        ens_m = metrics_out["ENSEMBLE"]
-        if self.loso_active:
-            cv_protocol = {
-                "protocol": "LOSO",
-                "display_name": f"LOSO CV ({n_subjects} Subjek · Signer-Independent)",
-                "short_badge": "LOSO CV",
-                "loso_active": True,
-                "loso_ready": True,
-                "missing_subject_column": False,
-                "subject_column": self.subject_column,
-                "n_subjects": n_subjects,
-                "n_folds": len(raw_splits),
-                "n_samples": int(n_total),
-                "oof_correct": int(ens_m["oof_correct"]),
-                "oof_total": int(n_total),
-                "ood_in_dist_rate": round(ood_in_dist_total / max(1, n_total) * 100.0, 2),
-                "zero_leakage": True,
-                "note": (
-                    f"Leave-One-Subject-Out (LOSO) aktif menggunakan kolom '{self.subject_column}' "
-                    f"pada {n_subjects} subjek unik dengan isolasi penuh scaler, PCA, OOD, dan 4 model per fold."
-                ),
-            }
-        else:
-            cv_protocol = {
-                "protocol": "StratifiedKFold-5",
-                "display_name": f"Stratified {len(raw_splits)}-Fold OOF CV (LOSO-Ready)",
-                "short_badge": f"{len(raw_splits)}-Fold OOF CV",
-                "loso_active": False,
-                "loso_ready": True,
-                "missing_subject_column": True,
-                "subject_column": None,
-                "n_subjects": None,
-                "n_folds": len(raw_splits),
-                "n_samples": int(n_total),
-                "oof_correct": int(ens_m["oof_correct"]),
-                "oof_total": int(n_total),
-                "ood_in_dist_rate": round(ood_in_dist_total / max(1, n_total) * 100.0, 2),
-                "zero_leakage": True,
-                "note": (
-                    "Kolom subject_id/signer belum tersedia pada landmarks.csv, sehingga sistem menjalankan "
-                    f"Stratified {len(raw_splits)}-Fold Out-of-Fold CV bebas kebocoran data. "
-                    "Tambahkan kolom 'subject_id' pada landmarks.csv untuk mengaktifkan LOSO CV signer-independent secara otomatis."
-                ),
-            }
-
-        # Distribusi dataset per kelas
-        counts = self.df["label"].value_counts()
-        class_distribution = [
-            {
-                "label": c,
-                "count": int(counts.get(c, 0)),
-                "hands": expected_hands(c),
-                "type": "Satu Tangan" if c in ONE_HAND_CLASSES else "Dua Tangan",
-            }
-            for c in CLASSES
-        ]
-
-        risks = [
-            {
-                "id": "R-01",
-                "title": "Pose di Luar Distribusi (OOD / Gerakan Acak)",
-                "severity": "Tinggi",
-                "impact": "Klasifier tertutup cenderung memaksa menebak salah satu dari 11 huruf meski pengguna memperagakan pose acak.",
-                "mitigation": "Diterapkan OOD Anomaly Guard berbasis Isolation Forest & rasio ambang jarak Manhattan (P95/P98) dengan penjelasan penyebab real-time.",
-            },
-            {
-                "id": "R-02",
-                "title": "Ketidakseimbangan Jumlah Sampel Antar Kelas",
-                "severity": "Sedang",
-                "impact": "Kelas satu tangan (C: 95, L: 96) jauh lebih banyak dari dua tangan (G: 22, F: 27), berpotensi menurunkan recall kelas minoritas.",
-                "mitigation": "Evaluasi menggunakan Macro F1-Score Out-of-Fold seluruh 554 sampel & pelacakan bucket stabilitas kelas (Optimal ≥90%, Stabil 75–89%, Perlu Latih <75%).",
-            },
-            {
-                "id": "R-03",
-                "title": "Tangan Terpotong atau Terhalang (Okulasi)",
-                "severity": "Tinggi",
-                "impact": "Huruf dua tangan (A, B, D, F, G, H, K) yang hanya terdeteksi 1 tangan oleh MediaPipe menghasilkan vektor nol pada slot tangan kedua.",
-                "mitigation": "Validasi aturan jumlah tangan otomatis (hand_count_mismatch) langsung menampilkan panduan spesifik dan menahan auto-commit.",
-            },
-            {
-                "id": "R-04",
-                "title": "Keterbatasan Huruf Dinamis (J & Z)",
-                "severity": "Sedang",
-                "impact": "Model berbasis 1 frame statis belum menangkap lintasan gerak temporal untuk huruf dinamis seperti J dan Z.",
-                "mitigation": "Ruang lingkup dibatasi secara transparan pada Modul 1 (11 huruf statis A–L tanpa J); pengembangan selanjutnya menggunakan LSTM/GRU sekuensial.",
-            },
-            {
-                "id": "R-05",
-                "title": "Generalisasi Lintas Subjek (Signer-Independent LOSO)",
-                "severity": "Sedang",
-                "impact": "Variasi ukuran tangan, sudut kemiringan kamera, dan cahaya ekstrem di responden baru dapat menggeser landmark 128-D.",
-                "mitigation": (
-                    "LOSO Cross-Validation aktif memisahkan seluruh subjek secara ketat tanpa kebocoran scaler/PCA/OOD."
-                    if self.loso_active
-                    else "Pipeline LeaveOneGroupOut (LOSO) bebas kebocoran data sudah terpasang otomatis; saat ini berjalan pada Stratified 5-Fold OOF CV sampai kolom subject_id ditambahkan ke landmarks.csv."
-                ),
-            },
-            {
-                "id": "R-06",
-                "title": "Privasi Kamera & Variasi Pencahayaan",
-                "severity": "Sedang",
-                "impact": "Pencahayaan redup atau backlight ekstrem dapat menurunkan stabilitas koordinat landmark MediaPipe di sisi pengguna.",
-                "mitigation": "Ekstraksi 128-D berjalan 100% di sisi browser tanpa mengunggah bingkai video mentah ke server, dilengkapi pre-check kualitas cahaya dan jarak kamera real-time.",
-            },
-        ]
-
-        # Peringkat pasangan huruf rawan tertukar dari Confusion Matrix OOF Meta-Ensemble
-        ens_cm = np.asarray(conf_matrices["ENSEMBLE"], dtype=int)
+        # Pasangan huruf rawan tertukar dari Confusion Matrix OOF model terbaik
+        primary_cm = np.asarray(conf_matrices[primary_key], dtype=int)
         pair_candidates: List[Dict[str, Any]] = []
         class_means_eval = {
             c: (self.X[self.y == c].mean(axis=0) if (self.y == c).any() else np.zeros(128))
@@ -625,8 +474,8 @@ class BisindoAIEngine:
         }
         for i in range(len(CLASSES)):
             for j in range(i + 1, len(CLASSES)):
-                a_as_b = int(ens_cm[i, j])
-                b_as_a = int(ens_cm[j, i])
+                a_as_b = int(primary_cm[i, j])
+                b_as_a = int(primary_cm[j, i])
                 total_err = a_as_b + b_as_a
                 if total_err > 0:
                     c1, c2 = CLASSES[i], CLASSES[j]
@@ -652,10 +501,163 @@ class BisindoAIEngine:
                         }
                     )
         pair_candidates.sort(key=lambda p: (-p["errors"], p["label"]))
-        confused_pairs = pair_candidates[:4]
+
+        return {
+            "active": True,
+            "protocol": "LOSO" if is_loso else f"StratifiedKFold-{len(raw_splits)}",
+            "short_badge": "LOSO CV" if is_loso else f"{len(raw_splits)}-Fold OOF",
+            "n_folds": len(raw_splits),
+            "n_subjects": len(raw_splits) if is_loso else None,
+            "n_samples": int(n_total),
+            "primary_model": primary_key,
+            "oof_correct": int(metrics_out[primary_key]["oof_correct"]),
+            "oof_total": int(n_total),
+            "ood_in_dist_rate": round(ood_in_dist_total / max(1, n_total) * 100.0, 2),
+            "zero_leakage": True,
+            "models": metrics_out,
+            "per_subject": per_split_rows,
+            "subject_summary": summary,
+            "confusion_matrices": conf_matrices,
+            "confused_pairs": pair_candidates[:4],
+            "per_class_f1": per_class_f1,
+            "per_class_metrics": per_class_metrics,
+            "stability_buckets": stability_buckets,
+        }
+
+    def _run_full_evaluation(self) -> Dict[str, Any]:
+        """Menjalankan evaluasi 5-Fold Stratified OOF CV (selalu aktif) DAN LOSO CV (otomatis aktif
+        jika kolom subject_id/signer tersedia pada landmarks.csv) khusus untuk KNN & SVM Linear."""
+        n_total = len(self.X)
+
+        # 1. Selalu jalankan 5-Fold Stratified OOF CV bebas kebocoran data
+        n_splits = min(5, int(self.df["label"].value_counts().min()))
+        n_splits = max(2, n_splits)
+        skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
+        kf_splits = list(skf.split(self.X, self.y))
+        kf_labels = [f"Fold {i + 1}" for i in range(len(kf_splits))]
+        kfold5_eval = self._evaluate_splits(kf_splits, kf_labels, is_loso=False)
+
+        # 2. Jalankan Leave-One-Subject-Out (LOSO) CV jika kolom subjek nyata tersedia
+        if self.loso_active and self.subject_groups is not None:
+            logo = LeaveOneGroupOut()
+            loso_splits = list(logo.split(self.X, self.y, groups=self.subject_groups))
+            loso_labels = [str(self.subject_groups[te_idx[0]]) for _, te_idx in loso_splits]
+            loso_eval = self._evaluate_splits(loso_splits, loso_labels, is_loso=True)
+            loso_eval["subject_column"] = self.subject_column
+            loso_eval["missing_subject_column"] = False
+            primary_eval = loso_eval
+        else:
+            loso_eval = {
+                "active": False,
+                "ready": True,
+                "protocol": "LOSO",
+                "short_badge": "LOSO CV",
+                "missing_subject_column": True,
+                "subject_column": None,
+                "n_subjects": 0,
+                "n_samples": int(n_total),
+                "zero_leakage": True,
+                "message": "Kolom subject_id belum ada di landmarks.csv. Tambahkan subject_id (min. 2 subjek) untuk mengaktifkan LOSO CV.",
+            }
+            primary_eval = kfold5_eval
+
+        primary_key = primary_eval["primary_model"]
+        cv_protocol = {
+            "protocol": "LOSO + 5-Fold" if self.loso_active else f"StratifiedKFold-{n_splits}",
+            "active_primary": "LOSO" if self.loso_active else "5-Fold",
+            "display_name": (
+                f"LOSO ({loso_eval['n_subjects']} Subjek) + {n_splits}-Fold OOF CV"
+                if self.loso_active
+                else f"{n_splits}-Fold OOF CV (LOSO-Ready)"
+            ),
+            "short_badge": "LOSO + 5-Fold" if self.loso_active else f"{n_splits}-Fold OOF",
+            "loso_active": bool(self.loso_active),
+            "loso_ready": True,
+            "kfold_active": True,
+            "missing_subject_column": not self.loso_active,
+            "subject_column": self.subject_column,
+            "n_subjects": loso_eval["n_subjects"] if self.loso_active else None,
+            "n_folds": n_splits,
+            "n_samples": int(n_total),
+            "primary_model": primary_key,
+            "oof_correct": int(primary_eval["oof_correct"]),
+            "oof_total": int(n_total),
+            "ood_in_dist_rate": primary_eval["ood_in_dist_rate"],
+            "zero_leakage": True,
+            "note": (
+                f"Evaluasi LOSO ({loso_eval['n_subjects']} subjek via '{self.subject_column}') & {n_splits}-Fold OOF aktif."
+                if self.loso_active
+                else f"Mode {n_splits}-Fold OOF aktif · Tambah subject_id untuk mengaktifkan LOSO CV."
+            ),
+        }
+
+        counts = self.df["label"].value_counts()
+        class_distribution = [
+            {
+                "label": c,
+                "count": int(counts.get(c, 0)),
+                "hands": expected_hands(c),
+                "type": "Satu Tangan" if c in ONE_HAND_CLASSES else "Dua Tangan",
+            }
+            for c in CLASSES
+        ]
+
+        risks = [
+            {
+                "id": "R-01",
+                "title": "Pose di Luar Distribusi (OOD / Gerakan Acak)",
+                "severity": "Tinggi",
+                "impact": "Klasifier tertutup cenderung menebak salah satu huruf meski pose acak.",
+                "mitigation": "Isolation Forest & ambang jarak Manhattan (P95/P98) menyaring pose OOD real-time.",
+            },
+            {
+                "id": "R-02",
+                "title": "Ketidakseimbangan Jumlah Sampel Antar Kelas",
+                "severity": "Sedang",
+                "impact": "Kelas satu tangan jauh lebih banyak dari dua tangan (G: 22, F: 27).",
+                "mitigation": "Dipantau lewat Macro F1 Out-of-Fold dan bucket stabilitas kelas (Optimal/Stabil/Perlu Latih).",
+            },
+            {
+                "id": "R-03",
+                "title": "Tangan Terpotong atau Terhalang (Okulasi)",
+                "severity": "Tinggi",
+                "impact": "Huruf dua tangan yang terdeteksi 1 tangan menghasilkan vektor nol pada tangan kedua.",
+                "mitigation": "Validasi jumlah tangan otomatis menampilkan peringatan dan menahan auto-commit.",
+            },
+            {
+                "id": "R-04",
+                "title": "Keterbatasan Huruf Dinamis (J & Z)",
+                "severity": "Sedang",
+                "impact": "Model berbasis 1 frame statis belum menangkap gerak temporal J dan Z.",
+                "mitigation": "Fokus Modul 1 pada 11 huruf statis A–L (tanpa J); lanjutan dengan model sekuensial.",
+            },
+            {
+                "id": "R-05",
+                "title": "Generalisasi Lintas Subjek (LOSO & 5-Fold)",
+                "severity": "Sedang",
+                "impact": "Variasi ukuran tangan dan sudut kamera responden baru dapat menggeser landmark 128-D.",
+                "mitigation": (
+                    "LOSO dan 5-Fold OOF CV aktif memvalidasi KNN & SVM Linear tanpa kebocoran data."
+                    if self.loso_active
+                    else "5-Fold OOF CV aktif untuk KNN & SVM Linear; tambah kolom subject_id untuk mengaktifkan LOSO."
+                ),
+            },
+            {
+                "id": "R-06",
+                "title": "Privasi Kamera & Variasi Pencahayaan",
+                "severity": "Sedang",
+                "impact": "Cahaya redup atau backlight menurunkan kestabilan koordinat MediaPipe.",
+                "mitigation": "Ekstraksi 128-D berjalan 100% di browser tanpa unggah video, dilengkapi pre-check kualitas.",
+            },
+        ]
 
         return {
             "cv_protocol": cv_protocol,
+            "cv_protocols": {
+                "kfold5": kfold5_eval,
+                "loso": loso_eval,
+            },
+            "primary_model": primary_key,
             "dataset": {
                 "total_samples": int(n_total),
                 "oof_samples": int(n_total),
@@ -664,14 +666,14 @@ class BisindoAIEngine:
                 "classes": CLASSES,
                 "distribution": class_distribution,
             },
-            "models": metrics_out,
-            "per_subject": per_subject_rows,
-            "subject_summary": subject_summary,
-            "confusion_matrices": conf_matrices,
-            "confused_pairs": confused_pairs,
-            "per_class_f1": per_class_f1,
-            "per_class_metrics": per_class_metrics,
-            "stability_buckets": stability_buckets,
+            "models": primary_eval["models"],
+            "per_subject": primary_eval["per_subject"],
+            "subject_summary": primary_eval["subject_summary"],
+            "confusion_matrices": primary_eval["confusion_matrices"],
+            "confused_pairs": primary_eval["confused_pairs"],
+            "per_class_f1": primary_eval["per_class_f1"],
+            "per_class_metrics": primary_eval["per_class_metrics"],
+            "stability_buckets": primary_eval["stability_buckets"],
             "risks": risks,
         }
 
@@ -757,7 +759,6 @@ class BisindoAIEngine:
                 }
             )
 
-        # Relasi 2 Tangan (dx, dy) untuk tabel wilayah penuh
         rel_idxs = REGION_INDICES["Relasi 2 Tangan"]
         rel_err = float(np.mean(diff[rel_idxs]))
         rel_match = round(min(100.0, max(0.0, float(np.exp(-rel_err * 2.8) * 100.0))), 1)
@@ -803,92 +804,71 @@ class BisindoAIEngine:
     def predict_vector(
         self,
         features_128: List[float],
-        active_model: str = "ENSEMBLE",
+        active_model: str = DEFAULT_MODEL,
         detected_hands: Optional[int] = None,
         target_label: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Inferensi lengkap: 4 model, konsensus, top-3 margin, OOD diagnostics, PCA 2D, & Visual XAI."""
+        """Inferensi lengkap: KNN & SVM Linear, konsensus 2 model, top-3 margin, OOD, PCA 2D & XAI."""
         t0 = time.perf_counter()
         feat = np.asarray(features_128, dtype=np.float64)
         if feat.shape != (128,):
             raise ValueError(f"Vektor fitur harus 128 dimensi, diterima {feat.shape}.")
 
         n_hands = detected_hands if detected_hands is not None else detect_num_hands_from_features(feat)
-        active_key = active_model.upper()
-        if active_key not in {"KNN", "SVM", "RF", "ENSEMBLE"}:
-            active_key = "ENSEMBLE"
+        active_key = (active_model or DEFAULT_MODEL).upper()
+        if active_key not in {"KNN", "SVM"}:
+            active_key = DEFAULT_MODEL
 
-        # 1. KNN
+        # 1. KNN (K=1, Manhattan)
         knn_dists, d_all = _knn_class_distances(self.models["KNN"], feat)
         knn_label = min(knn_dists, key=knn_dists.get)
         knn_proba = _knn_soft_proba(knn_dists)
 
-        # 2. SVM
+        # 2. SVM Linear (C=1.0)
         svm_raw = self.models["SVM"].predict_proba(feat.reshape(1, -1))[0]
         svm_cls = list(self.models["SVM"].named_steps["clf"].classes_)
         svm_idx = {c: i for i, c in enumerate(svm_cls)}
         svm_proba = {c: (float(svm_raw[svm_idx[c]]) if c in svm_idx else 0.0) for c in CLASSES}
         svm_label = str(self.models["SVM"].predict(feat.reshape(1, -1))[0])
 
-        # 3. Random Forest
-        rf_raw = self.models["RF"].predict_proba(feat.reshape(1, -1))[0]
-        rf_cls = list(self.models["RF"].named_steps["clf"].classes_)
-        rf_idx = {c: i for i, c in enumerate(rf_cls)}
-        rf_proba = {c: (float(rf_raw[rf_idx[c]]) if c in rf_idx else 0.0) for c in CLASSES}
-        rf_label = str(self.models["RF"].predict(feat.reshape(1, -1))[0])
-
-        # 4. Meta-Ensemble + Top-3 & Ambiguity Margin
-        ens_proba = _ensemble_proba(knn_proba, svm_proba, rf_proba)
-        ens_ranked = sorted(CLASSES, key=lambda c: ens_proba[c], reverse=True)
-        ens_label = ens_ranked[0]
+        # Probabilitas Top-3 & Ambiguity Margin langsung dari model aktif (tanpa Ensemble)
+        active_proba = svm_proba if active_key == "SVM" else knn_proba
+        active_ranked = sorted(CLASSES, key=lambda c: active_proba[c], reverse=True)
         top3 = [
             {
                 "label": c,
-                "probability": round(float(ens_proba[c]), 4),
-                "confidence": round(float(ens_proba[c]) * 100.0, 2),
+                "probability": round(float(active_proba[c]), 4),
+                "confidence": round(float(active_proba[c]) * 100.0, 2),
             }
-            for c in ens_ranked[:3]
+            for c in active_ranked[:3]
         ]
         margin = round(float(top3[0]["probability"] - (top3[1]["probability"] if len(top3) > 1 else 0.0)), 4)
         is_ambiguous = bool(margin < 0.15)
 
-        # Konsensus 3 base model (KNN, SVM, RF)
-        base_votes = [knn_label, svm_label, rf_label]
-        vote_counts = {c: base_votes.count(c) for c in set(base_votes)}
-        consensus_label = max(vote_counts, key=vote_counts.get)
-        agreement_count = vote_counts[consensus_label]
-        is_unanimous = agreement_count == 3
+        # Konsensus 2 model (KNN & SVM Linear)
+        is_unanimous = knn_label == svm_label
         if is_unanimous:
             consensus_status = "UNANIMOUS"
-            consensus_text = f"3/3 Model Sepakat ({consensus_label})"
-        elif agreement_count == 2:
-            consensus_status = "MAJORITY"
-            consensus_text = f"2/3 Mayoritas ({consensus_label})"
+            consensus_label = knn_label
+            agreement_count = 2
+            consensus_text = f"2/2 Sepakat ({knn_label})"
         else:
             consensus_status = "SPLIT"
-            consensus_text = "Model Terbelah (Perlu Posisi Lebih Jelas)"
+            consensus_label = svm_label if active_key == "SVM" else knn_label
+            agreement_count = 1
+            consensus_text = f"KNN ({knn_label}) vs SVM ({svm_label})"
 
         model_results = {
-            "KNN": {
-                "label": knn_label,
-                "confidence": round(knn_proba[knn_label] * 100.0, 2),
-                "distance": round(knn_dists[knn_label], 4),
-                "probabilities": {c: round(v * 100.0, 2) for c, v in knn_proba.items()},
-            },
             "SVM": {
                 "label": svm_label,
                 "confidence": round(svm_proba[svm_label] * 100.0, 2),
                 "probabilities": {c: round(v * 100.0, 2) for c, v in svm_proba.items()},
             },
-            "RF": {
-                "label": rf_label,
-                "confidence": round(rf_proba[rf_label] * 100.0, 2),
-                "probabilities": {c: round(v * 100.0, 2) for c, v in rf_proba.items()},
-            },
-            "ENSEMBLE": {
-                "label": ens_label,
-                "confidence": round(ens_proba[ens_label] * 100.0, 2),
-                "probabilities": {c: round(v * 100.0, 2) for c, v in ens_proba.items()},
+            "KNN": {
+                "label": knn_label,
+                "confidence": round(knn_proba[knn_label] * 100.0, 2),
+                "distance": round(knn_dists[knn_label], 4),
+                "probabilities": {c: round(v * 100.0, 2) for c, v in knn_proba.items()},
             },
         }
 
@@ -897,14 +877,14 @@ class BisindoAIEngine:
         req_hands = expected_hands(pred_label)
         hand_valid = n_hands == req_hands
 
-        # Top-5 kandidat untuk model aktif (kompatibilitas inspektor)
+        # Top-5 kandidat dari model aktif
         probs_map = primary["probabilities"]
         top5 = [
             {"label": c, "score": probs_map[c], "distance": round(knn_dists[c], 3)}
             for c in sorted(probs_map, key=probs_map.get, reverse=True)[:5]
         ]
 
-        # 5. Explainable OOD / Anomaly Diagnostics
+        # 3. Explainable OOD / Anomaly Diagnostics
         x_scaled = self.scaler_all.transform(feat.reshape(1, -1))
         nearest_dist = float(np.min(d_all))
         iso_score = float(self.ood_forest.decision_function(x_scaled)[0])
@@ -952,7 +932,7 @@ class BisindoAIEngine:
             is_ood = False
             message_id = f"Pose valid dalam klaster huruf {pred_label} ({dist_ratio:.2f}× batas P95)"
 
-        # 6. PCA 2D Projection + 3 Tetangga Terdekat
+        # 4. PCA 2D Projection + 3 Tetangga Terdekat
         proj = self.pca.transform(x_scaled)[0]
         nn_indices = np.argsort(d_all)[:3]
         neighbors = [
@@ -966,7 +946,7 @@ class BisindoAIEngine:
             for i in nn_indices
         ]
 
-        # 7. Visual XAI Anatomy Breakdown
+        # 5. Visual XAI Anatomy Breakdown
         ref_lbl = target_label.upper() if (target_label and target_label.upper() in CLASSES) else pred_label
         xai = self._compute_xai_feedback(feat, ref_lbl, n_hands)
 
@@ -988,19 +968,16 @@ class BisindoAIEngine:
                 "status": consensus_status,
                 "label": consensus_label,
                 "agreement": agreement_count,
+                "total_models": 2,
                 "text": consensus_text,
                 "unanimous": is_unanimous,
-                "knn": {
-                    "label": knn_label,
-                    "confidence": round(knn_proba[knn_label] * 100.0, 2),
-                },
                 "svm": {
                     "label": svm_label,
                     "confidence": round(svm_proba[svm_label] * 100.0, 2),
                 },
-                "rf": {
-                    "label": rf_label,
-                    "confidence": round(rf_proba[rf_label] * 100.0, 2),
+                "knn": {
+                    "label": knn_label,
+                    "confidence": round(knn_proba[knn_label] * 100.0, 2),
                 },
             },
             "ood": {
@@ -1032,14 +1009,13 @@ class BisindoAIEngine:
 
     def get_guide_catalog(self) -> List[Dict[str, Any]]:
         global_mean = self.X.mean(axis=0)
-        rf_imp = self.models["RF"].named_steps["clf"].feature_importances_
-        ens_cm = self.evaluation_report.get("confusion_matrices", {}).get("ENSEMBLE", [])
-        per_cls_m = self.evaluation_report.get("per_class_metrics", {}).get("ENSEMBLE", {})
+        primary_key = self.primary_model
+        primary_cm = self.evaluation_report.get("confusion_matrices", {}).get(primary_key, [])
+        per_cls_m = self.evaluation_report.get("per_class_metrics", {}).get(primary_key, {})
 
         catalog = []
         for idx, c in enumerate(CLASSES):
-            # Hitung 3 jari paling menentukan untuk huruf ini (kontras terhadap rata-rata global × RF importance)
-            delta = np.abs(self.class_centroids[c] - global_mean) * (rf_imp + 1e-4)
+            delta = np.abs(self.class_centroids[c] - global_mean) * (self.svm_feature_weights + 1e-4)
             req_h = expected_hands(c)
             scored_fingers = []
             for fg in FINGER_GROUPS_STRUCTURED:
@@ -1049,10 +1025,9 @@ class BisindoAIEngine:
             scored_fingers.sort(key=lambda it: it[1], reverse=True)
             key_fingers = [name for name, _ in scored_fingers[:3]]
 
-            # Pasangan huruf yang pernah tertukar dari OOF Confusion Matrix
             confused_with = []
-            if idx < len(ens_cm):
-                row = ens_cm[idx]
+            if idx < len(primary_cm):
+                row = primary_cm[idx]
                 for j, cnt in enumerate(row):
                     if j != idx and cnt > 0:
                         confused_with.append({"label": CLASSES[j], "count": int(cnt)})

@@ -10,7 +10,7 @@ export async function fetchBootstrap() {
   return res.json();
 }
 
-export async function apiPredict(features, detectedHands, activeModel = 'ENSEMBLE', targetLabel = null) {
+export async function apiPredict(features, detectedHands, activeModel = 'SVM', targetLabel = null) {
   const res = await fetch('/api/predict', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -25,7 +25,7 @@ export async function apiPredict(features, detectedHands, activeModel = 'ENSEMBL
   return res.json();
 }
 
-export async function apiTestSample(activeModel = 'ENSEMBLE', label = null, targetLabel = null) {
+export async function apiTestSample(activeModel = 'SVM', label = null, targetLabel = null) {
   const params = new URLSearchParams({ active_model: activeModel });
   if (label) params.set('label', label);
   if (targetLabel) params.set('target_label', targetLabel);
@@ -34,7 +34,7 @@ export async function apiTestSample(activeModel = 'ENSEMBLE', label = null, targ
   return res.json();
 }
 
-export async function apiPredictBatch(items, activeModel = 'ENSEMBLE') {
+export async function apiPredictBatch(items, activeModel = 'SVM') {
   const res = await fetch('/api/predict-batch', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

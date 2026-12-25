@@ -24,7 +24,7 @@ function loadMastered() {
 function createStore() {
   let route = $state('home');
   let theme = $state(loadTheme());
-  let activeModel = $state('ENSEMBLE');
+  let activeModel = $state('SVM');
   let bootstrap = $state(null);
   let loading = $state(true);
   let serverStatus = $state('Memuat...');
@@ -39,8 +39,6 @@ function createStore() {
   let lastHands = $state(0);
   let lastPrediction = $state(null);
   let pcaQuery = $state(null);
-  let sessionLogs = $state([]);
-  let activeLearningSamples = $state([]);
   let mastered = $state(loadMastered());
   let toasts = $state([]);
 
@@ -159,7 +157,7 @@ function createStore() {
     datasetRecorderOpen = false;
   }
 
-  function recordPrediction(data, features, hands, saveToLog = false) {
+  function recordPrediction(data, features, hands) {
     lastPrediction = data;
     lastFeatures = features;
     lastHands = hands;
@@ -177,33 +175,6 @@ function createStore() {
         neighbors: data.pca_point.neighbors || [],
       };
     }
-
-    if (saveToLog) {
-      sessionLogs = [
-        ...sessionLogs,
-        {
-          time: new Date().toLocaleTimeString('id-ID'),
-          timestamp: new Date().toISOString(),
-          model: data.active_model,
-          prediction: data.prediction,
-          confidence: data.confidence,
-          hands: `${data.detected_hands}/${data.expected_hands}`,
-          consensus: data.consensus.text,
-          ood: data.ood.status,
-          is_ood: Boolean(data.ood_detail?.is_ood),
-          ood_reason: data.ood_detail?.reason_code || 'ok',
-          latency_ms: data.inference_ms ?? data.latency_ms,
-        },
-      ];
-    }
-  }
-
-  function addCorrectedSample(entry) {
-    activeLearningSamples = [...activeLearningSamples, entry];
-  }
-
-  function clearCorrectedSamples() {
-    activeLearningSamples = [];
   }
 
   return {
@@ -228,8 +199,6 @@ function createStore() {
     get lastHands() { return lastHands; },
     get lastPrediction() { return lastPrediction; },
     get pcaQuery() { return pcaQuery; },
-    get sessionLogs() { return sessionLogs; },
-    get activeLearningSamples() { return activeLearningSamples; },
     get mastered() { return mastered; },
     get toasts() { return toasts; },
     notify,
@@ -241,8 +210,6 @@ function createStore() {
     openDatasetRecorder,
     closeDatasetRecorder,
     recordPrediction,
-    addCorrectedSample,
-    clearCorrectedSamples,
   };
 }
 

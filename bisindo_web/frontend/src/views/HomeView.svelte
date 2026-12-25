@@ -4,7 +4,6 @@
   import { fade } from 'svelte/transition';
   import { app } from '../lib/store.svelte.js';
   import Icon from '../components/Icon.svelte';
-  import HandCanvas from '../components/HandCanvas.svelte';
   import Squares from '../components/Squares.svelte';
   import SpotlightCard from '../components/SpotlightCard.svelte';
   import BlurText from '../components/BlurText.svelte';
@@ -31,15 +30,18 @@
   const cvProto = $derived(ev?.cv_protocol || app.bootstrap?.cv_protocol || null);
   const totalSamples = $derived(ev?.dataset?.total_samples ?? cvProto?.n_samples ?? 0);
 
-  const ensembleAcc = $derived(ev?.models?.ENSEMBLE?.oof_accuracy ?? ev?.models?.ENSEMBLE?.test_accuracy ?? 0);
-  const ensembleCorrect = $derived(cvProto?.oof_correct ?? ev?.models?.ENSEMBLE?.oof_correct ?? 0);
-  const ensembleTotal = $derived(cvProto?.oof_total ?? ev?.models?.ENSEMBLE?.oof_total ?? 0);
-  const cvBadge = $derived(cvProto?.loso_active ? 'LOSO CV' : (cvProto?.short_badge || 'OOF CV'));
+  const primaryKey = $derived(ev?.primary_model || 'SVM');
+  const primaryModel = $derived(ev?.models?.[primaryKey] || ev?.models?.SVM || null);
+  const primaryModelName = $derived(primaryModel?.name || 'SVM Linear');
+  const primaryAcc = $derived(primaryModel?.oof_accuracy ?? primaryModel?.test_accuracy ?? 0);
+  const primaryCorrect = $derived(cvProto?.oof_correct ?? primaryModel?.oof_correct ?? 0);
+  const primaryTotal = $derived(cvProto?.oof_total ?? primaryModel?.oof_total ?? 0);
+  const cvBadge = $derived(cvProto?.loso_active ? 'LOSO + 5-Fold' : (cvProto?.short_badge || '5-Fold OOF'));
   const cvModeSub = $derived(
     cvProto?.loso_active
-      ? `${cvProto.n_subjects} subjek · Signer-Independent`
+      ? `${cvProto.n_subjects} subjek · LOSO & 5-Fold`
       : cvProto
-        ? 'LOSO-Ready'
+        ? '5-Fold & LOSO'
         : ''
   );
 
@@ -47,20 +49,17 @@
     const models = ev?.models;
     if (!models) return [];
     const meta = {
-      ENSEMBLE: { short: 'E', name: 'Ensemble', avatarBg: '#10B981', darkText: false },
-      RF: { short: 'R', name: 'Random Forest', avatarBg: '#7C3AED', darkText: false },
-      SVM: { short: 'S', name: 'SVM Linear', avatarBg: '#F4F4F5', darkText: true },
-      KNN: { short: 'K', name: 'KNN (K=1)', avatarBg: '#0EA5E9', darkText: false },
+      SVM: { short: 'S', name: 'SVM Linear', avatarBg: '#10B981', darkText: false },
+      KNN: { short: 'K', name: 'KNN (K=1)', avatarBg: '#38BDF8', darkText: true },
     };
-    return ['ENSEMBLE', 'RF', 'SVM', 'KNN']
+    return ['SVM', 'KNN']
       .filter((k) => models[k])
       .map((k) => ({ id: k, ...meta[k], acc: models[k].oof_accuracy ?? models[k].test_accuracy }))
-      .sort((a, b) => b.acc - a.acc)
-      .slice(0, 3);
+      .sort((a, b) => b.acc - a.acc);
   });
 
   const f1Breakdown = $derived.by(() => {
-    const b = ev?.stability_buckets?.ENSEMBLE;
+    const b = ev?.stability_buckets?.[primaryKey] || ev?.stability_buckets?.SVM;
     if (b) {
       return {
         strong: b.optimal?.pct ?? 0,
@@ -72,7 +71,7 @@
         total: b.total_classes ?? 11,
       };
     }
-    const map = ev?.per_class_f1?.ENSEMBLE;
+    const map = ev?.per_class_f1?.[primaryKey] || ev?.per_class_f1?.SVM;
     if (!map) {
       return { strong: 0, mid: 0, low: 0, strongCount: 0, midCount: 0, lowCount: 0, total: 11 };
     }
@@ -112,7 +111,7 @@
     {
       num: '04',
       title: 'Evaluasi & PCA',
-      desc: 'Pantau klaster 2D dan performa 4 model AI.',
+      desc: 'Pantau klaster 2D dan performa KNN & SVM Linear.',
       cta: 'Lihat Evaluasi',
       action: () => app.navigate('evaluation'),
     },
@@ -193,8 +192,7 @@
     const letterMatch = upper.match(/^(?:HURUF\s+)?([A-L])$/);
     if (letterMatch && classes.includes(letterMatch[1])) {
       selectedLetter = letterMatch[1];
-      app.notify(`Menampilkan panduan geometri huruf ${selectedLetter}.`);
-      document.getElementById('specimen-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      app.navigate('academy', { mode: 'practice', letter: selectedLetter });
       return;
     }
     const lower = q.toLowerCase();
@@ -215,7 +213,7 @@
     } else if (lower.includes('eval') || lower.includes('matrix') || lower.includes('benchmark')) {
       app.navigate('evaluation');
     } else if (lower.includes('tim') || lower.includes('kontributor') || lower.includes('team')) {
-      app.navigate('contributors');
+      document.getElementById('tim-kontributor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
       app.navigate('studio', { action: 'camera' });
     }
@@ -288,21 +286,21 @@
                           <path d="M12 4v16M4 12h16" opacity="0.55" />
                         </svg>
                       </span>
-                      <span class="w-title">Meta-Ensemble</span>
+                      <span class="w-title">{primaryModelName}</span>
                     </div>
                     <span class="tag tag-ok">{cvBadge}</span>
                   </div>
 
                   <div class="w-kpi tabular">
                     {#if ev}
-                      <CountUp to={ensembleAcc} decimals={decimalPlaces(ensembleAcc)} suffix="%" delay={380} />
+                      <CountUp to={primaryAcc} decimals={decimalPlaces(primaryAcc)} suffix="%" delay={380} />
                     {:else}
                       —
                     {/if}
                   </div>
                   <p class="w-sub tabular">
                     {#if ev}
-                      {ensembleCorrect}/{ensembleTotal} sampel OOF tepat · {cvModeSub}
+                      {primaryCorrect}/{primaryTotal} sampel OOF tepat · {cvModeSub}
                     {:else}
                       Memuat evaluasi lintas-validasi...
                     {/if}
@@ -311,7 +309,7 @@
                   <div class="meter-track" style="margin-top:16px;">
                     <div
                       class="meter-fill ok bar-grow"
-                      style="width:{Math.min(100, ensembleAcc)}%; --bar-delay: 520ms;"
+                      style="width:{Math.min(100, primaryAcc)}%; --bar-delay: 520ms;"
                     ></div>
                   </div>
                 </SpotlightCard>
@@ -407,20 +405,13 @@
             <button
               class="quick-pill chip-enter"
               style="--chip-delay: 610ms;"
-              onclick={() => app.navigate('studio', { action: 'sim' })}
-            >
-              Simulasi Tanpa Kamera
-            </button>
-            <button
-              class="quick-pill chip-enter"
-              style="--chip-delay: 670ms;"
               onclick={() => app.navigate('studio', { action: 'text2sign' })}
             >
               Teks → Isyarat
             </button>
             <button
               class="quick-pill chip-enter"
-              style="--chip-delay: 730ms;"
+              style="--chip-delay: 670ms;"
               onclick={() => app.navigate('pca')}
             >
               Peta PCA 2D
@@ -527,8 +518,8 @@
                   <div class="platform-row" aria-hidden="true">
                     <span class="plat-icon" title="MediaPipe 21-Sendi">◎</span>
                     <span class="plat-icon active" title="XAI Anatomi Jari">✳</span>
-                    <span class="plat-icon" title="Random Forest">✹</span>
                     <span class="plat-icon" title="SVM Linear">✦</span>
+                    <span class="plat-icon" title="KNN (K=1 Manhattan)">✹</span>
                     <span class="plat-icon" title="OOD Anomaly Guard">◈</span>
                   </div>
 
@@ -604,111 +595,10 @@
     </div>
   </section>
 
-  <!-- ==================== INTERACTIVE 11-LETTER BISINDO SPECIMEN ==================== -->
-  <section id="specimen-section" class="section-wrap" use:reveal={{ delay: 80 }}>
-    <div class="specimen-shell ds-card">
-      <div class="specimen-head">
-        <div>
-          <span class="label-xs">Katalog Geometri</span>
-          <h2 class="specimen-title">11 Abjad Statis BISINDO</h2>
-        </div>
-
-        <div class="letter-strip" role="tablist" aria-label="Pilih huruf BISINDO">
-          {#each guides as g}
-            <button
-              class="letter-pill"
-              class:active={selectedLetter === g.label}
-              onclick={() => (selectedLetter = g.label)}
-              role="tab"
-              aria-selected={selectedLetter === g.label}
-            >
-              <span class="lp-char">{g.label}</span>
-              <span class="lp-hands tabular">{g.hands}T</span>
-            </button>
-          {/each}
-        </div>
-      </div>
-
-      {#if activeGuide}
-        <div class="preview-split">
-          <div class="preview-canvas-wrap">
-            <HandCanvas
-              features={activeGuide.medoid_features}
-              width={640}
-              height={380}
-              subtitle={`GEOMETRI IDEAL HURUF ${activeGuide.label} (${activeGuide.hands} TANGAN)`}
-            />
-          </div>
-
-          <div class="preview-detail">
-            <div>
-              <div class="preview-top">
-                <span class="preview-letter">{activeGuide.label}</span>
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <span class="tag tag-accent">{activeGuide.hands} Tangan</span>
-                  {#if typeof activeGuide.oof_f1 === 'number'}
-                    <span class="tag tag-ok tabular">F1 {activeGuide.oof_f1.toFixed(1)}%</span>
-                  {/if}
-                </div>
-              </div>
-              <p class="preview-tip">{activeGuide.tip}</p>
-
-              <!-- Data-Driven Finger Focus & Confusable Risk Rows -->
-              <div class="spec-meta-rows">
-                <div class="spec-meta-row">
-                  <span class="label-xs">Fokus Jari Utama</span>
-                  <div class="spec-pill-list">
-                    {#each activeGuide.key_fingers || ['Telunjuk', 'Ibu Jari'] as finger}
-                      <span class="spec-finger-pill">{finger}</span>
-                    {/each}
-                  </div>
-                </div>
-
-                <div class="spec-meta-row">
-                  <span class="label-xs">Rawan Tertukar (OOF)</span>
-                  <div class="spec-pill-list">
-                    {#if activeGuide.confused_with && activeGuide.confused_with.length > 0}
-                      {#each activeGuide.confused_with.slice(0, 3) as cw}
-                        <button
-                          type="button"
-                          class="spec-conf-pill"
-                          onclick={() => (selectedLetter = cw.label)}
-                          title={`Lihat perbandingan huruf ${cw.label}`}
-                        >
-                          Huruf {cw.label} <span class="mono">({cw.count}×)</span>
-                        </button>
-                      {/each}
-                    {:else}
-                      <span class="tag tag-ok">Akurasi Sempurna (100%)</span>
-                    {/if}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="preview-actions">
-              <button
-                class="btn btn-ink"
-                onclick={() => app.navigate('academy', { mode: 'practice', letter: activeGuide.label })}
-              >
-                <span>Latih Huruf {activeGuide.label}</span>
-                <Icon name="arrow-right" size={13} />
-              </button>
-              <button
-                class="btn"
-                onclick={() => app.navigate('studio', { action: 'text2sign' })}
-              >
-                <span>Teks → Isyarat</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      {/if}
-    </div>
-  </section>
-
   <!-- ==================== TIM & KONTRIBUTOR (PULLABLE LANYARD CARDS) ==================== -->
-  <ContributorsSection showHeader={true} />
+  <div id="tim-kontributor">
+    <ContributorsSection showHeader={true} />
+  </div>
 
   <!-- ==================== QUIET FOOTER ==================== -->
   <footer class="home-foot">
@@ -716,7 +606,7 @@
       {app.bootstrap?.team?.course || 'UAS Kecerdasan Buatan — 2026'} · {app.bootstrap?.team?.institution || 'Teknik Informatika UIN SUSKA Riau'}
     </span>
     <span class="tabular">
-      11 Huruf Statis (A–L) · MediaPipe 21-Sendi · 4-Model Meta-Ensemble
+      11 Huruf Statis (A–L) · MediaPipe 21-Sendi · KNN &amp; SVM Linear
     </span>
   </footer>
 
@@ -1657,175 +1547,6 @@
     color: var(--ink);
   }
 
-  /* Interactive 11-Letter Specimen */
-  .specimen-shell {
-    overflow: hidden;
-  }
-
-  .specimen-head {
-    padding: 32px;
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 16px;
-  }
-
-  .specimen-title {
-    margin-top: 6px;
-    font-family: var(--font-display);
-    font-size: clamp(24px, 3.2vw, 34px);
-    font-weight: 800;
-    line-height: 1.1;
-    letter-spacing: -0.035em;
-    color: var(--ink);
-  }
-
-  .letter-strip {
-    margin-top: 6px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-  }
-
-  .letter-pill {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
-    padding: 8px 15px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: var(--bg-nested);
-    color: var(--ink-secondary);
-    cursor: pointer;
-    transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform 160ms var(--ease);
-  }
-
-  .letter-pill:hover {
-    border-color: var(--line-strong);
-    color: var(--ink);
-    transform: translateY(-1px);
-  }
-
-  .letter-pill.active {
-    background: var(--action-bg);
-    border-color: transparent;
-    color: var(--action-ink);
-  }
-
-  .lp-char {
-    font-size: 15px;
-    font-weight: 700;
-  }
-
-  .lp-hands {
-    font-size: 11px;
-    opacity: 0.7;
-  }
-
-  .preview-split {
-    display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-  }
-
-  .preview-canvas-wrap {
-    aspect-ratio: 16 / 10;
-    background: var(--bg-stage);
-    border-right: 1px solid var(--line);
-  }
-
-  .preview-detail {
-    padding: 32px 36px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 24px;
-  }
-
-  .preview-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 16px;
-    margin-bottom: 18px;
-    border-bottom: 1px solid var(--line-subtle);
-  }
-
-  .preview-letter {
-    font-family: var(--font-display);
-    font-size: 64px;
-    font-weight: 800;
-    line-height: 0.9;
-    letter-spacing: -0.04em;
-    color: var(--ink);
-  }
-
-  .preview-tip {
-    font-size: 14.5px;
-    line-height: 1.65;
-    color: var(--ink-secondary);
-  }
-
-  .spec-meta-rows {
-    margin-top: 18px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-
-  .spec-meta-row {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-
-  .spec-pill-list {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .spec-finger-pill {
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
-    background: var(--bg-nested);
-    border: 1px solid var(--line);
-    font-size: 11.5px;
-    font-weight: 500;
-    color: var(--ink-secondary);
-  }
-
-  .spec-conf-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
-    background: var(--warn-bg);
-    border: 1px solid var(--warn-border);
-    color: var(--accent-text);
-    font-size: 11.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform 140ms var(--ease), border-color 140ms ease;
-  }
-
-  .spec-conf-pill:hover {
-    transform: translateY(-1px);
-    border-color: var(--accent);
-  }
-
-  .preview-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
   .home-foot {
     max-width: var(--container-max);
     margin: 28px auto 0 auto;
@@ -1892,13 +1613,6 @@
     .pillars-grid {
       grid-template-columns: repeat(2, 1fr);
     }
-    .preview-split {
-      grid-template-columns: 1fr;
-    }
-    .preview-canvas-wrap {
-      border-right: none;
-      border-bottom: 1px solid var(--line);
-    }
   }
 
   @media (max-width: 680px) {
@@ -1921,10 +1635,6 @@
     }
     .section-wrap {
       padding: 20px 16px 0 16px;
-    }
-    .specimen-head,
-    .preview-detail {
-      padding: 22px 18px;
     }
     .home-foot {
       padding: 18px 16px 28px 16px;

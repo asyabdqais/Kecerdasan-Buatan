@@ -15,7 +15,7 @@ export const CONTRIBUTORS = [
     accent: '#10B981',
     accentTint: 'rgba(16, 185, 129, 0.14)',
     accentBorder: 'rgba(16, 185, 129, 0.3)',
-    bio: 'Model 128-D, Meta-Ensemble, XAI & OOD Guard.',
+    bio: 'Model 128-D, KNN, SVM Linear, XAI & OOD Guard.',
     tech: ['Python', 'Scikit-Learn', 'MediaPipe', 'XAI'],
     githubUrl: 'https://github.com/',
     linkedinUrl: 'https://linkedin.com/',

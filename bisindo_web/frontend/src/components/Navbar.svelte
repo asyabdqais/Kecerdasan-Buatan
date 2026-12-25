@@ -9,12 +9,9 @@
     { id: 'batch', label: 'Uji Massal' },
     { id: 'pca', label: 'Ruang PCA' },
     { id: 'evaluation', label: 'Evaluasi' },
-    { id: 'contributors', label: 'Tim' },
   ];
 
   const MODELS = [
-    { id: 'ENSEMBLE', name: 'Meta-Ensemble', desc: 'Soft-voting gabungan 3 model' },
-    { id: 'RF', name: 'Random Forest', desc: '300 pohon keputusan paralel' },
     { id: 'SVM', name: 'SVM Linear', desc: 'Margin optimal ruang 128-D' },
     { id: 'KNN', name: 'KNN (K=1)', desc: 'Tetangga terdekat Manhattan' },
   ];

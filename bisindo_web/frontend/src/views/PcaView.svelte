@@ -406,12 +406,6 @@
               <span style="color:var(--ink-muted);">Belum ada titik aktif.</span>
             {/if}
           </div>
-
-          <ClickSpark sparkColor="#F4F4F5" sparkRadius={18} className="w-full-spark">
-            <button class="btn btn-ink btn-sm" style="margin-top:14px;width:100%;" onclick={projectRandomSample}>
-              Proyeksikan Sampel Acak
-            </button>
-          </ClickSpark>
         </GlareHover>
       </div>
 
@@ -582,10 +576,6 @@
     display: flex;
     flex-direction: column;
     gap: 18px;
-  }
-
-  :global(.w-full-spark) {
-    width: 100%;
   }
 
   .side-title {

@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { fade, slide } from 'svelte/transition';
   import { app } from '../lib/store.svelte.js';
-  import { apiPredict, apiTestSample, downloadCsv, downloadJson } from '../lib/api.js';
+  import { apiPredict, apiTestSample } from '../lib/api.js';
   import {
     ensureMediaPipe,
     extractFeatures128,
@@ -20,18 +20,15 @@
   import ObsidianCard from '../components/ObsidianCard.svelte';
   import PillButton from '../components/PillButton.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
-  import LivePcaRadar from '../components/LivePcaRadar.svelte';
   import TextToSignPlayer from '../components/TextToSignPlayer.svelte';
-  import FullscreenSpeechModal from '../components/FullscreenSpeechModal.svelte';
   import Magnet from '../components/Magnet.svelte';
   import DecryptedText from '../components/DecryptedText.svelte';
   import ClickSpark from '../components/ClickSpark.svelte';
-  import { reveal } from '../lib/reveal.js';
 
   const RING_R = 39;
   const RING_CIRC = 2 * Math.PI * RING_R;
-  const HOLD_PRESETS = [600, 900, 1200, 1500];
-  const WINDOW_PRESETS = [7, 8, 9, 10];
+  const HOLD_DURATION_MS = 900;
+  const WINDOW_SIZE = 8;
   const FRAMING_DEBOUNCE_MS = 400;
 
   let inputMode = $state('webcam'); // 'webcam' | 'upload' | 'simulator' | 'text2sign'
@@ -42,48 +39,25 @@
   let showXaiOverlay = $state(true);
   let showGhostPose = $state(false);
   let ghostLetter = $state('A');
-  let holdDurationMs = $state(900);
-  let windowSize = $state(8);
-  let radarCollapsed = $state(false);
-  let fullscreenOpen = $state(false);
 
-  let showInspector = $state(false);
-  let inspectorTab = $state('consensus'); // 'consensus' | 'top5' | 'xai'
-  let correctionOpen = $state(false);
-
-  // Live Telemetry & Debounced Framing Pre-Check
   let hudHands = $state(0);
-  let hudFps = $state(0);
-  let hudMpMs = $state(0);
-  let hudApiMs = $state(0);
-  let handConfidence = $state(null);
-  let framingWarning = $state(null); // debounced { code, message, tone } | null
+  let framingWarning = $state(null);
   let simTruth = $state('');
 
-  // Temporal Smoothing & Hold-to-Commit State
   let smoothedLetter = $state(null);
   let holdLetter = $state('—');
   let holdRatio = $state(0);
   let holdActive = $state(false);
 
-  // Word Builder & Session Stats
   let spelledChars = $state([]);
-  let speechHistory = $state([]);
   let pred = $state(null);
-  let sessionPredCount = $state(0);
-  let sessionConfSum = $state(0);
-  let sessionOodCount = $state(0);
 
   let videoEl = $state(null);
   let canvasEl = $state(null);
   let fileInputEl = $state(null);
 
-  // Non-reactive loop handles
   let stream = null;
   let rafId = null;
-  let lastFrameTime = 0;
-  let fpsSmooth = 0;
-  let mpMsSmooth = 0;
   let lastInferTime = 0;
   let inferInFlight = false;
   let voteWindow = [];
@@ -105,9 +79,7 @@
 
   const isPredOod = $derived(Boolean(pred && (pred.ood_detail?.is_ood || pred.ood?.status === 'ANOMALY' || !pred.hand_valid)));
   const isPredAmbiguous = $derived(Boolean(pred?.is_ambiguous));
-  const holdSecondsLabel = $derived(`${(holdDurationMs / 1000).toFixed(1)}s`);
 
-  // React to auto-action handoff from Home / Navbar
   $effect(() => {
     const act = app.studioAutoAction;
     if (!act) return;
@@ -120,15 +92,12 @@
     }
   });
 
-  // Re-run prediction automatically when user switches active model in Navbar
   $effect(() => {
     const model = app.activeModel;
     if (app.lastFeatures && pred && pred.active_model !== model) {
       const targetRef = showGhostPose ? ghostLetter : null;
       apiPredict(app.lastFeatures, app.lastHands, model, targetRef)
-        .then((res) => {
-          applyPrediction(res, app.lastFeatures, app.lastHands, false);
-        })
+        .then((res) => applyPrediction(res, app.lastFeatures, app.lastHands))
         .catch(() => {});
     }
   });
@@ -137,16 +106,10 @@
     stopWebcam();
   });
 
-  function applyPrediction(res, features, hands, saveLog = false) {
+  function applyPrediction(res, features, hands) {
     pred = res;
     lastPredSnapshot = res;
-    hudApiMs = Math.round(res.inference_ms ?? res.latency_ms ?? 0);
-    sessionPredCount += 1;
-    sessionConfSum += Number(res.confidence || 0);
-    if (res.ood_detail?.is_ood || res.ood?.status === 'ANOMALY') {
-      sessionOodCount += 1;
-    }
-    app.recordPrediction(res, features, hands, saveLog);
+    app.recordPrediction(res, features, hands);
   }
 
   function updateDebouncedFraming(candidate, now) {
@@ -184,15 +147,9 @@
       framingWarning = null;
       pendingFramingCode = null;
       resetHold();
-      lastFrameTime = performance.now();
 
       const loop = (now) => {
         if (!stream || !canvasEl || !videoEl) return;
-        const dt = Math.max(now - lastFrameTime, 1);
-        lastFrameTime = now;
-        fpsSmooth = fpsSmooth ? fpsSmooth * 0.88 + (1000 / dt) * 0.12 : 1000 / dt;
-        hudFps = Math.round(fpsSmooth);
-
         const ctx = canvasEl.getContext('2d');
         if (videoEl.videoWidth > 0 && (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight)) {
           canvasEl.width = videoEl.videoWidth;
@@ -207,17 +164,11 @@
         ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
         ctx.restore();
 
-        const mpStart = performance.now();
         const res = landmarker.detectForVideo(videoEl, now);
-        const mpElapsed = performance.now() - mpStart;
-        mpMsSmooth = mpMsSmooth ? mpMsSmooth * 0.85 + mpElapsed * 0.15 : mpElapsed;
-        hudMpMs = Math.round(mpMsSmooth);
-
         const hands = res.landmarks || [];
         hudHands = hands.length;
-        handConfidence = getHandDetectionConfidence(res);
+        const handConf = getHandDetectionConfidence(res);
 
-        // Draw Ghost Pose underneath live skeleton
         if (showGhostPose && activeGhostGuide?.ghost_landmarks) {
           drawGhostPoseOverlay(
             ctx,
@@ -231,10 +182,7 @@
         }
 
         if (hands.length > 0) {
-          // Lightweight debounced framing & lighting pre-check (400ms)
-          const rawCheck = checkCameraFraming(hands, handConfidence);
-          updateDebouncedFraming(rawCheck, now);
-
+          updateDebouncedFraming(checkCameraFraming(hands, handConf), now);
           drawMediaPipeSkeleton(ctx, canvasEl.width, canvasEl.height, hands, mirrorView, {
             showXai: showXaiOverlay,
             xaiFingers: lastPredSnapshot?.xai?.fingers || null,
@@ -248,7 +196,7 @@
             apiPredict(feat128, hands.length, app.activeModel, targetRef)
               .then((out) => {
                 if (!stream) return;
-                applyPrediction(out, feat128, hands.length, false);
+                applyPrediction(out, feat128, hands.length);
                 handleTemporalAndHold(out, now);
               })
               .catch(() => {})
@@ -259,7 +207,6 @@
         } else {
           voteWindow = [];
           smoothedLetter = null;
-          handConfidence = null;
           updateDebouncedFraming(null, now);
           resetHold();
         }
@@ -269,7 +216,7 @@
       rafId = requestAnimationFrame(loop);
     } catch (err) {
       console.error(err);
-      app.notify('Kamera tidak tersedia. Anda tetap bisa mengunggah foto, mencoba simulasi, atau Teks → Isyarat.');
+      app.notify('Kamera tidak tersedia. Gunakan Unggah Foto, Simulasi, atau Teks → Isyarat.');
     }
   }
 
@@ -283,9 +230,6 @@
       stream = null;
     }
     cameraActive = false;
-    hudFps = 0;
-    hudMpMs = 0;
-    handConfidence = null;
     framingWarning = null;
     smoothedLetter = null;
     resetHold();
@@ -303,7 +247,7 @@
 
     if (!oodFrame) {
       voteWindow.push(out.prediction);
-      while (voteWindow.length > windowSize) voteWindow.shift();
+      while (voteWindow.length > WINDOW_SIZE) voteWindow.shift();
     } else if (voteWindow.length > 0) {
       voteWindow.shift();
     }
@@ -317,19 +261,13 @@
     const counts = {};
     for (const l of voteWindow) counts[l] = (counts[l] || 0) + 1;
     const [voted, voteCount] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-    const minQuorum = Math.ceil(windowSize * 0.5);
+    const minQuorum = Math.ceil(WINDOW_SIZE * 0.5);
 
     if (voteCount >= Math.min(3, minQuorum)) {
       smoothedLetter = voted;
     }
 
-    if (
-      !autoCommit ||
-      oodFrame ||
-      out.is_ambiguous ||
-      voteCount < minQuorum ||
-      now < holdCooldownUntil
-    ) {
+    if (!autoCommit || oodFrame || out.is_ambiguous || voteCount < minQuorum || now < holdCooldownUntil) {
       resetHold();
       return;
     }
@@ -340,12 +278,11 @@
     }
 
     holdActive = true;
-    holdRatio = Math.min(1, (now - holdStart) / holdDurationMs);
+    holdRatio = Math.min(1, (now - holdStart) / HOLD_DURATION_MS);
 
     if (holdRatio >= 1) {
       appendChar(voted);
       playChime(780, 0.09);
-      app.notify(`Huruf "${voted}" terkunci ke Pengeja Kata.`);
       holdCooldownUntil = now + 720;
       resetHold();
     }
@@ -360,19 +297,15 @@
     hasVisual = true;
     simTruth = '';
     try {
-      const tMp = performance.now();
       const det = await detectImageFile(file, canvasEl);
-      hudMpMs = Math.round(performance.now() - tMp);
       hudHands = det.hands;
-      handConfidence = det.handConfidence;
-
       if (!det.features) {
-        app.notify('Tidak ada tangan terdeteksi pada foto tersebut.');
+        app.notify('Tidak ada tangan terdeteksi pada foto.');
         return;
       }
       const targetRef = showGhostPose ? ghostLetter : null;
       const out = await apiPredict(det.features, det.hands, app.activeModel, targetRef);
-      applyPrediction(out, det.features, det.hands, true);
+      applyPrediction(out, det.features, det.hands);
       smoothedLetter = out.prediction;
 
       if (canvasEl && det.rawHands?.length && showXaiOverlay) {
@@ -382,7 +315,6 @@
           xaiFingers: out.xai?.fingers || null,
         });
       }
-      app.notify(`Terbaca huruf ${out.prediction} (${out.confidence.toFixed(1)}%).`);
     } catch (err) {
       console.error(err);
       app.notify('Gagal memproses foto.');
@@ -393,22 +325,20 @@
     stopWebcam();
     inputMode = 'simulator';
     hasVisual = true;
-    handConfidence = null;
-    hudMpMs = 0;
     try {
       const targetRef = showGhostPose ? ghostLetter : null;
       const payload = await apiTestSample(app.activeModel, label, targetRef);
       const { sample, result } = payload;
-      applyPrediction(result, sample.features, sample.detected_hands, true);
+      applyPrediction(result, sample.features, sample.detected_hands);
       smoothedLetter = result.prediction;
       hudHands = sample.detected_hands;
-      simTruth = `Sampel #${sample.sample_index} · Label Asli: ${sample.true_label} (${sample.true_label === result.prediction ? 'Tepat' : 'Meleset'})`;
+      simTruth = `Sampel #${sample.sample_index} · Asli: ${sample.true_label} (${sample.true_label === result.prediction ? 'Tepat' : 'Meleset'})`;
 
       if (canvasEl) {
         canvasEl.width = 960;
         canvasEl.height = 600;
         drawSkeletonFrom128(canvasEl, sample.features, {
-          subtitle: `SAMPEL NYATA #${sample.sample_index}  |  ASLI: ${sample.true_label}  |  PREDIKSI: ${result.prediction}`,
+          subtitle: `SAMPEL #${sample.sample_index}  |  ASLI: ${sample.true_label}  |  PREDIKSI: ${result.prediction}`,
         });
       }
     } catch (err) {
@@ -417,23 +347,8 @@
     }
   }
 
-  function openRecorderFromStudio() {
-    stopWebcam();
-    app.openDatasetRecorder(pred?.prediction || null);
-  }
-
   function appendChar(ch) {
     spelledChars = [...spelledChars, ch];
-  }
-
-  function speakAndRecord(text) {
-    const clean = (text || '').trim();
-    if (!clean) {
-      speakIndonesian('', (m) => app.notify(m));
-      return;
-    }
-    speakIndonesian(clean, (m) => app.notify(m));
-    speechHistory = [clean, ...speechHistory.filter((item) => item !== clean)].slice(0, 6);
   }
 
   function applySuggestion(word) {
@@ -441,7 +356,7 @@
     parts[parts.length - 1] = word;
     spelledChars = parts.join(' ').split('');
     playChime(700, 0.06);
-    speakAndRecord(word);
+    speakIndonesian(word, (m) => app.notify(m));
   }
 
   async function copyText() {
@@ -455,74 +370,8 @@
     }
   }
 
-  function submitCorrection(trueLabel) {
-    if (!app.lastFeatures || app.lastFeatures.length !== 128) {
-      app.notify('Belum ada vektor 128-D yang dapat dikoreksi.');
-      correctionOpen = false;
-      return;
-    }
-    app.addCorrectedSample({
-      label: trueLabel,
-      predicted: pred?.prediction || null,
-      confidence: pred?.confidence ?? null,
-      detected_hands: app.lastHands,
-      timestamp: new Date().toISOString(),
-      features: [...app.lastFeatures],
-    });
-    correctionOpen = false;
-    playChime(660, 0.07);
-    app.notify(`Koreksi tersimpan: label asli "${trueLabel}" (${app.activeLearningSamples.length} sampel).`);
-  }
-
-  function exportCorrectedSamplesCsv() {
-    const items = app.activeLearningSamples;
-    if (items.length === 0) {
-      app.notify('Belum ada sampel koreksi untuk diekspor.');
-      return;
-    }
-    const header = ['label', ...Array.from({ length: 128 }, (_, i) => `f${i}`)].join(',');
-    const rows = items.map((it) => [it.label, ...it.features.map((v) => Number(v).toFixed(6))].join(','));
-    downloadCsv(`isyarat_koreksi_landmarks_${items.length}.csv`, [header, ...rows].join('\n'));
-    app.notify(`Diekspor ${items.length} sampel format landmarks.csv.`);
-  }
-
-  function exportSessionJson() {
-    const avgConf = sessionPredCount > 0 ? Number((sessionConfSum / sessionPredCount).toFixed(2)) : null;
-    const payload = {
-      exported_at: new Date().toISOString(),
-      active_model: app.activeModel,
-      assembled_text: spelledText.trim(),
-      speech_history: speechHistory,
-      telemetry: {
-        total_predictions: sessionPredCount,
-        mean_confidence_pct: avgConf,
-        ood_count: sessionOodCount,
-        last_mediapipe_ms: hudMpMs,
-        last_api_ms: hudApiMs,
-        last_fps: hudFps,
-      },
-      corrected_samples_count: app.activeLearningSamples.length,
-      corrected_samples: app.activeLearningSamples,
-      session_logs: app.sessionLogs,
-    };
-    downloadJson('isyarat_session_export.json', payload);
-    app.notify('Laporan sesi JSON berhasil diunduh.');
-  }
-
-  function exportLogCsv() {
-    if (app.sessionLogs.length === 0) {
-      app.notify('Belum ada riwayat deteksi di sesi ini.');
-      return;
-    }
-    const headers = ['Waktu', 'Model', 'Prediksi', 'Keyakinan(%)', 'Tangan', 'Konsensus', 'OOD', 'Latensi(ms)'];
-    const rows = app.sessionLogs.map((r) => [
-      r.time, r.model, r.prediction, r.confidence, r.hands, `"${r.consensus}"`, r.ood, r.latency_ms,
-    ]);
-    downloadCsv('isyarat_session_log.csv', [headers.join(','), ...rows.map((r) => r.join(','))].join('\n'));
-  }
-
   function handleKeydown(e) {
-    if (fullscreenOpen || app.datasetRecorderOpen) return;
+    if (app.datasetRecorderOpen) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'SELECT') return;
     if (e.key === 'Enter' && pred) {
@@ -549,7 +398,7 @@
       <div class="tabs" role="tablist" aria-label="Sumber Input">
         <button class="tab-btn" class:active={inputMode === 'webcam'} onclick={() => (inputMode = 'webcam')}>Kamera</button>
         <button class="tab-btn" class:active={inputMode === 'upload'} onclick={() => fileInputEl?.click()}>Unggah Foto</button>
-        <button class="tab-btn" class:active={inputMode === 'simulator'} onclick={() => runSimulator()}>Simulasi Data</button>
+        <button class="tab-btn" class:active={inputMode === 'simulator'} onclick={() => runSimulator()}>Simulasi</button>
         <button
           class="tab-btn"
           class:active={inputMode === 'text2sign'}
@@ -563,28 +412,26 @@
 
   <input bind:this={fileInputEl} type="file" accept="image/jpeg,image/png,image/webp" hidden onchange={handleFileUpload} />
 
-  <!-- ==================== BALANCED 2-COLUMN WORKSPACE ==================== -->
   <section class="studio-grid rail-band">
-    <!-- Left Column: Optical Camera Stage OR Two-Way Text → Sign Player -->
+    <!-- Left Column: Camera Stage OR Text -> Sign Player -->
     <div class="left-stack">
-      <ObsidianCard mode="static" prism={cameraActive || inputMode === 'text2sign'} padding="20px 22px" className="stage-card">
+      <ObsidianCard mode="static" prism={cameraActive || inputMode === 'text2sign'} padding="20px 22px">
         {#if inputMode === 'text2sign'}
           <div class="stage-col-inner">
             <div class="stage-bar">
               <div class="stage-status">
                 <span class="dot live"></span>
-                <span class="mono">Mode Dua Arah · Teks → Animasi Medoid 128-D</span>
+                <span class="mono">Teks → Animasi Isyarat 128-D</span>
               </div>
               <button class="btn btn-sm" onclick={() => (inputMode = 'webcam')}>
                 <Icon name="camera" size={13} />
-                <span>Kembali ke Kamera</span>
+                <span>Kamera</span>
               </button>
             </div>
             <TextToSignPlayer />
           </div>
         {:else}
           <div class="stage-col-inner">
-            <!-- Stage Header & Action Buttons -->
             <div class="stage-bar">
               <div class="stage-status">
                 <span class="dot" class:live={cameraActive}></span>
@@ -593,7 +440,7 @@
                     ? `Kamera Aktif · ${hudHands} tangan`
                     : inputMode === 'simulator' && simTruth
                       ? simTruth
-                      : 'Siap menerima input'}
+                      : 'Siap'}
                 </span>
               </div>
               <div class="stage-bar-actions">
@@ -602,24 +449,15 @@
                     <Icon name="stop" size={12} />
                     <span>Matikan</span>
                   </button>
-                {:else}
+                {:else if hasVisual}
                   <button class="btn btn-ink btn-sm" onclick={startWebcam}>
                     <Icon name="camera" size={13} />
-                    <span>Aktifkan Kamera</span>
+                    <span>Kamera</span>
                   </button>
                 {/if}
                 <button class="btn btn-sm" onclick={() => runSimulator()}>
                   <Icon name="shuffle" size={13} />
                   <span>Uji Acak</span>
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  onclick={openRecorderFromStudio}
-                  title="Rekam burst 10 sampel dengan subject_id untuk LOSO CV"
-                >
-                  <Icon name="database" size={13} />
-                  <span>Rekam LOSO</span>
                 </button>
               </div>
             </div>
@@ -632,7 +470,6 @@
                   class="pill-switch"
                   class:on={showXaiOverlay}
                   onclick={() => (showXaiOverlay = !showXaiOverlay)}
-                  title="Warnai rantai jari berdasarkan skor XAI (Hijau/Kuning/Merah)"
                 >
                   <span class="sw-dot" class:on={showXaiOverlay}></span>
                   <span>Overlay XAI</span>
@@ -643,25 +480,21 @@
                   class="pill-switch"
                   class:on={showGhostPose}
                   onclick={() => (showGhostPose = !showGhostPose)}
-                  title="Tampilkan kerangka centroid huruf target di atas kamera"
                 >
                   <span class="sw-dot cyan" class:on={showGhostPose}></span>
                   <span>Ghost Pose</span>
                 </button>
 
                 {#if showGhostPose}
-                  <div class="ghost-picker">
-                    <span class="mono" style="font-size:10.5px;color:var(--ink-muted);">Target:</span>
-                    <select
-                      bind:value={ghostLetter}
-                      class="ghost-select mono"
-                      aria-label="Pilih huruf Ghost Pose"
-                    >
-                      {#each classes as c}
-                        <option value={c}>Huruf {c}</option>
-                      {/each}
-                    </select>
-                  </div>
+                  <select
+                    bind:value={ghostLetter}
+                    class="ghost-select mono"
+                    aria-label="Pilih huruf Ghost Pose"
+                  >
+                    {#each classes as c}
+                      <option value={c}>Huruf {c}</option>
+                    {/each}
+                  </select>
                 {/if}
               </div>
 
@@ -679,7 +512,6 @@
               <video bind:this={videoEl} playsinline muted></video>
               <canvas bind:this={canvasEl} width="960" height="600"></canvas>
 
-              <!-- Single Calm Debounced Framing / Lighting / OOD Status Pill -->
               {#if cameraActive && framingWarning}
                 <div class="stage-pill-warn" transition:fade={{ duration: 150 }}>
                   <Icon name="alert" size={13} />
@@ -706,7 +538,7 @@
                       </button>
                     </Magnet>
                     <button class="btn-stage" onclick={() => fileInputEl?.click()}>Unggah Foto</button>
-                    <button class="btn-stage" onclick={() => runSimulator()}>Coba Tanpa Kamera</button>
+                    <button class="btn-stage" onclick={() => runSimulator()}>Simulasi</button>
                   </div>
                 </div>
               {/if}
@@ -723,7 +555,7 @@
               </div>
             {/if}
 
-            <!-- Custom Obsidian Pill Toggle Switches + Unified Time/Window Controls -->
+            <!-- Two Clean Obsidian Toggle Switches -->
             <div class="stage-foot">
               <div class="check-row">
                 <button
@@ -733,40 +565,9 @@
                   class="obs-toggle-wrap"
                   onclick={() => (autoCommit = !autoCommit)}
                 >
-                  <span class="obs-switch" class:on={autoCommit}>
-                    <span class="obs-thumb"></span>
-                  </span>
-                  <span>Hold-to-Commit</span>
+                  <span class="obs-switch" class:on={autoCommit}><span class="obs-thumb"></span></span>
+                  <span>Auto-Kunci (0.9s)</span>
                 </button>
-
-                {#if autoCommit}
-                  <div class="mini-seg" role="group" aria-label="Durasi tahan kunci huruf">
-                    {#each HOLD_PRESETS as ms}
-                      <button
-                        type="button"
-                        class="mini-seg-btn mono"
-                        class:active={holdDurationMs === ms}
-                        onclick={() => (holdDurationMs = ms)}
-                      >
-                        {(ms / 1000).toFixed(1)}s
-                      </button>
-                    {/each}
-                  </div>
-                {/if}
-
-                <div class="mini-seg" title="Jendela sliding-window majority vote (abaikan frame OOD)">
-                  <span class="mono" style="font-size:10px;color:var(--ink-muted);padding:0 6px;">Window {windowSize}f</span>
-                  {#each WINDOW_PRESETS as w}
-                    <button
-                      type="button"
-                      class="mini-seg-btn mono"
-                      class:active={windowSize === w}
-                      onclick={() => (windowSize = w)}
-                    >
-                      {w}f
-                    </button>
-                  {/each}
-                </div>
 
                 <button
                   type="button"
@@ -774,44 +575,25 @@
                   aria-checked={mirrorView}
                   class="obs-toggle-wrap"
                   onclick={() => (mirrorView = !mirrorView)}
-                  title="Membalik tampilan horizontal kamera depan agar terasa seperti bercermin (berguna juga untuk penyesuaian orientasi tangan kiri/kanan)"
                 >
-                  <span class="obs-switch" class:on={mirrorView}>
-                    <span class="obs-thumb"></span>
-                  </span>
+                  <span class="obs-switch" class:on={mirrorView}><span class="obs-thumb"></span></span>
                   <span>Cermin</span>
                 </button>
               </div>
-            </div>
 
-            <!-- Discreet Monospace Telemetry & Session Export Bar -->
-            <div class="telemetry-bar">
-              <div class="telemetry-readout mono">
-                <span>MediaPipe: <strong>{hudMpMs}ms</strong></span>
-                <span class="sep">·</span>
-                <span>API: <strong>{hudApiMs}ms</strong></span>
-                <span class="sep">·</span>
-                <span><strong>{hudFps} FPS</strong></span>
-                {#if handConfidence !== null}
-                  <span class="sep">·</span>
-                  <span>Deteksi: <strong>{Math.round(handConfidence * 100)}%</strong></span>
-                {/if}
-              </div>
-              <div class="telemetry-actions">
-                <button type="button" class="btn btn-ghost btn-sm" onclick={exportSessionJson}>
-                  <Icon name="download" size={12} />
-                  <span>Ekspor Sesi</span>
-                </button>
-              </div>
+              {#if pred}
+                <span class="mono" style="font-size:11px;color:var(--ink-muted);">
+                  {pred.active_model} · {pred.inference_ms ?? pred.latency_ms} ms
+                </span>
+              {/if}
             </div>
           </div>
         {/if}
       </ObsidianCard>
     </div>
 
-    <!-- Right Column: Prediction + Word Builder + Docked Live PCA 2D Radar (Balanced 2-Column Height) -->
+    <!-- Right Column: Live Prediction Card + Word Builder -->
     <div class="comm-col">
-      <!-- Live Prediction Analytics Card -->
       <ObsidianCard mode="interactive" padding="20px 22px">
         <div class="reading-head">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -821,29 +603,19 @@
             {/if}
           </div>
 
-          <div style="display:flex;align-items:center;gap:6px;">
-            {#if pred}
-              <StatusBadge tone={!isPredOod ? 'ok' : 'err'} pulse={cameraActive}>
-                {pred.confidence.toFixed(1)}% yakin
-              </StatusBadge>
-            {:else}
-              <StatusBadge tone="neutral">Menunggu</StatusBadge>
-            {/if}
-          </div>
+          {#if pred}
+            <StatusBadge tone={!isPredOod ? 'ok' : 'err'} pulse={cameraActive}>
+              {pred.confidence.toFixed(1)}% yakin
+            </StatusBadge>
+          {:else}
+            <StatusBadge tone="neutral">Menunggu</StatusBadge>
+          {/if}
         </div>
 
-        <!-- Live Letter Badge Wrapped in Circular Hold-to-Commit SVG Ring -->
         <div class="reading-hero">
-          <div class="letter-ring-wrap" title={autoCommit ? `Tahan ${holdSecondsLabel} untuk kunci huruf` : 'Auto-commit nonaktif'}>
+          <div class="letter-ring-wrap">
             <svg class="commit-svg" width="90" height="90" viewBox="0 0 90 90" aria-hidden="true">
-              <circle
-                cx="45"
-                cy="45"
-                r={RING_R}
-                fill="none"
-                stroke="var(--line)"
-                stroke-width="3"
-              />
+              <circle cx="45" cy="45" r={RING_R} fill="none" stroke="var(--line)" stroke-width="3" />
               <circle
                 cx="45"
                 cy="45"
@@ -875,7 +647,7 @@
               <p class="reading-msg" class:ood-msg={isPredOod}>
                 {pred.ood_detail?.message_id ||
                   (pred.hand_valid
-                    ? `Gestur valid (${pred.detected_hands} tangan). Siap dirangkai.`
+                    ? `Gestur valid (${pred.detected_hands} tangan).`
                     : `Huruf ${pred.prediction} butuh ${pred.expected_hands} tangan.`)}
               </p>
 
@@ -910,15 +682,6 @@
                   + Tambah "{displayLetter !== '—' ? displayLetter : pred.prediction}"
                 </button>
                 <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  class:active-hitl={correctionOpen}
-                  onclick={() => (correctionOpen = !correctionOpen)}
-                >
-                  <Icon name="flag" size={12} />
-                  <span>Salah tebak?</span>
-                </button>
-                <button
                   class="btn btn-ghost btn-sm"
                   onclick={() => app.navigate('academy', { mode: 'practice', letter: pred.prediction })}
                 >
@@ -931,51 +694,23 @@
           </div>
         </div>
 
-        {#if correctionOpen && pred}
-          <div class="hitl-popover" transition:slide={{ duration: 150 }}>
-            <div class="hitl-head">
-              <span class="label-xs">Pilih huruf sebenarnya:</span>
-              <button type="button" class="hitl-close" onclick={() => (correctionOpen = false)} aria-label="Tutup">
-                <Icon name="x" size={13} />
-              </button>
-            </div>
-            <div class="hitl-grid">
-              {#each classes as c}
-                <button
-                  type="button"
-                  class="hitl-letter-btn mono"
-                  class:predicted={c === pred.prediction}
-                  onclick={() => submitCorrection(c)}
-                >
-                  {c}
-                </button>
-              {/each}
-            </div>
-          </div>
-        {/if}
-
         {#if pred?.consensus}
           <div class="consensus-strip">
             <div class="cs-votes">
-              <span class="cs-pill">
-                <span class="cs-m">KNN</span>
-                <strong class="cs-l">{pred.consensus.knn?.label ?? pred.models.KNN.label}</strong>
-                <span class="mono cs-c">{(pred.consensus.knn?.confidence ?? pred.models.KNN.confidence).toFixed(0)}%</span>
-              </span>
               <span class="cs-pill">
                 <span class="cs-m">SVM</span>
                 <strong class="cs-l">{pred.consensus.svm?.label ?? pred.models.SVM.label}</strong>
                 <span class="mono cs-c">{(pred.consensus.svm?.confidence ?? pred.models.SVM.confidence).toFixed(0)}%</span>
               </span>
               <span class="cs-pill">
-                <span class="cs-m">RF</span>
-                <strong class="cs-l">{pred.consensus.rf?.label ?? pred.models.RF.label}</strong>
-                <span class="mono cs-c">{(pred.consensus.rf?.confidence ?? pred.models.RF.confidence).toFixed(0)}%</span>
+                <span class="cs-m">KNN</span>
+                <strong class="cs-l">{pred.consensus.knn?.label ?? pred.models.KNN.label}</strong>
+                <span class="mono cs-c">{(pred.consensus.knn?.confidence ?? pred.models.KNN.confidence).toFixed(0)}%</span>
               </span>
             </div>
 
             <span class="tag {pred.consensus.unanimous ? 'tag-ok' : 'tag-warn'}" style="font-size:10.5px;">
-              {pred.consensus.unanimous ? 'Konsensus Bulat' : pred.consensus.status === 'MAJORITY' ? 'Mayoritas 2/3' : 'Terbelah'}
+              {pred.consensus.unanimous ? 'Sepakat 2/2' : 'Berbeda'}
             </span>
           </div>
         {/if}
@@ -984,9 +719,7 @@
           <div class="xai-inline-card">
             <div class="xai-inline-head">
               <span class="xai-chip"><span style="color:#38BDF8;">✳</span> XAI Coach</span>
-              <span class="mono" style="font-size:11px;color:var(--ink-muted);">
-                Ref: {pred.xai.reference_label} · {pred.inference_ms ?? pred.latency_ms} ms
-              </span>
+              <span class="mono" style="font-size:11px;color:var(--ink-muted);">Ref: {pred.xai.reference_label}</span>
             </div>
             <p class="xai-inline-text">
               <mark class="amber-mark">Huruf {pred.xai.reference_label}</mark> — {pred.xai.coaching_tip}
@@ -1006,21 +739,12 @@
         {/if}
       </ObsidianCard>
 
-      <!-- Pengeja Kata + Levenshtein Smart Suggestions + Full-Screen Layar Lawan Bicara -->
+      <!-- Word Builder + Smart Suggestions + TTS -->
       <ObsidianCard mode="interactive" padding="20px 22px">
         <div class="composer-inner">
           <div class="composer-head">
-            <span class="label-xs">Pengeja Kata &amp; Koreksi Cerdas</span>
+            <span class="label-xs">Pengeja Kata</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button
-                type="button"
-                class="btn btn-ghost btn-sm"
-                onclick={() => (fullscreenOpen = true)}
-                title="Buka mode Layar Lawan Bicara kontras tinggi"
-              >
-                <Icon name="maximize" size={12} />
-                <span>Layar Penuh</span>
-              </button>
               <ClickSpark sparkColor="#10B981" sparkRadius={16}>
                 <PillButton variant="secondary" size="sm" disabled={!spelledText.trim()} onclick={copyText}>
                   <Icon name="copy" size={12} />
@@ -1028,7 +752,7 @@
                 </PillButton>
               </ClickSpark>
               <Magnet padding={28} strength={6.5}>
-                <PillButton variant="primary" size="sm" onclick={() => speakAndRecord(spelledText)}>
+                <PillButton variant="primary" size="sm" onclick={() => speakIndonesian(spelledText, (m) => app.notify(m))}>
                   <Icon name="volume" size={13} />
                   <span>Ucapkan</span>
                 </PillButton>
@@ -1061,9 +785,6 @@
                   class="suggest-chip"
                   class:fuzzy={item.matchType === 'fuzzy'}
                   class:exact={item.matchType === 'exact'}
-                  title={item.matchType === 'fuzzy'
-                    ? `Koreksi typo otomatis (edit distance ${item.distance}) → "${item.word}"`
-                    : `Lengkapi & ucapkan "${item.word}"`}
                   onclick={() => applySuggestion(item.word)}
                 >
                   {#if item.matchType === 'fuzzy'}<span class="fuzzy-mark">≈</span>{/if}
@@ -1073,168 +794,18 @@
             {/if}
           </div>
 
-          {#if speechHistory.length > 0}
-            <div class="speech-history-row">
-              <span class="label-xs">Riwayat Suara:</span>
-              {#each speechHistory as phrase}
-                <button
-                  type="button"
-                  class="history-pill"
-                  title={`Putar ulang "${phrase}"`}
-                  onclick={() => speakAndRecord(phrase)}
-                >
-                  <Icon name="volume" size={11} />
-                  <span>{phrase}</span>
-                </button>
-              {/each}
-            </div>
-          {/if}
-
           <div class="composer-foot">
             <div style="display:flex;gap:4px;">
               <button class="btn btn-ghost btn-sm" onclick={() => appendChar(' ')}>Spasi</button>
               <button class="btn btn-ghost btn-sm" onclick={() => (spelledChars = spelledChars.slice(0, -1))}>Hapus</button>
               <button class="btn btn-ghost btn-sm" onclick={() => (spelledChars = [])}>Bersihkan</button>
             </div>
-            <span class="mono" style="font-size:11px;color:var(--ink-muted);">Enter = tambah · Backspace = hapus</span>
+            <span class="mono" style="font-size:11px;color:var(--ink-muted);">Enter: tambah · Backspace: hapus</span>
           </div>
         </div>
       </ObsidianCard>
-
-      <!-- Active Learning Queue Bar (right column, clean compact bar when >= 1 sample corrected) -->
-      {#if app.activeLearningSamples.length > 0}
-        <div class="hitl-queue-card" transition:slide={{ duration: 150 }}>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="tag tag-accent tabular">{app.activeLearningSamples.length} koreksi Active Learning</span>
-            <span style="font-size:11.5px;color:var(--ink-muted);">Format landmarks.csv</span>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-ink btn-sm" onclick={exportCorrectedSamplesCsv}>
-              <Icon name="download" size={12} />
-              <span>Ekspor CSV</span>
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick={() => app.clearCorrectedSamples()}>
-              Reset
-            </button>
-          </div>
-        </div>
-      {/if}
-
-      <!-- Docked Mini Live PCA 2D Radar (Right Column for Balanced 2-Column Alignment) -->
-      <LivePcaRadar
-        pcaPoint={pred?.pca_point || app.pcaQuery}
-        prediction={pred?.prediction || app.pcaQuery?.label || null}
-        isOod={isPredOod}
-        oodMessage={pred?.ood_detail?.message_id || ''}
-        bind:collapsed={radarCollapsed}
-      />
     </div>
   </section>
-
-  <!-- ==================== COLLAPSIBLE AI INSPECTOR ==================== -->
-  <section class="inspector-band rail-band" use:reveal={{ delay: 60 }}>
-    <button class="inspector-toggle" onclick={() => (showInspector = !showInspector)} aria-expanded={showInspector}>
-      <div style="display:flex;align-items:center;gap:10px;">
-        <Icon name="sliders" size={14} />
-        <span class="inspector-toggle-title">Inspektor Model AI</span>
-        <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">
-          {#if pred}
-            {pred.active_model} · {pred.consensus.text} · {pred.inference_ms ?? pred.latency_ms} ms
-          {:else}
-            Konsensus 4 Model, Top-5 Kandidat &amp; Anatomi Jari XAI
-          {/if}
-        </span>
-      </div>
-      <span class="mono" style="font-size:12px;color:var(--ink-secondary);">
-        {showInspector ? 'Sembunyikan −' : 'Tampilkan +'}
-      </span>
-    </button>
-
-    {#if showInspector}
-      <div class="inspector-body" transition:slide={{ duration: 180 }}>
-        <div class="inspector-bar">
-          <div class="tabs">
-            <button class="tab-btn" class:active={inspectorTab === 'consensus'} onclick={() => (inspectorTab = 'consensus')}>Konsensus 4 Model</button>
-            <button class="tab-btn" class:active={inspectorTab === 'top5'} onclick={() => (inspectorTab = 'top5')}>Top-5 Kandidat</button>
-            <button class="tab-btn" class:active={inspectorTab === 'xai'} onclick={() => (inspectorTab = 'xai')}>Anatomi Jari (XAI)</button>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;">
-            {#if pred}
-              <span class="tag {!isPredOod ? 'tag-ok' : 'tag-err'}">
-                OOD: {pred.ood_detail?.reason_code || pred.ood.status} ({pred.ood_detail?.distance_ratio ?? 0}× P95)
-              </span>
-            {/if}
-            <button class="btn btn-sm" onclick={exportLogCsv}>
-              <Icon name="download" size={12} />
-              <span>Ekspor Log CSV</span>
-            </button>
-          </div>
-        </div>
-
-        {#if !pred}
-          <p style="font-size:13px;color:var(--ink-muted);padding:12px 0;">
-            Belum ada hasil deteksi.
-          </p>
-        {:else if inspectorTab === 'consensus'}
-          <div class="consensus-grid">
-            {#each ['ENSEMBLE', 'RF', 'SVM', 'KNN'] as mKey}
-              {@const info = pred.models[mKey]}
-              <div class="c-cell" class:active={mKey === pred.active_model}>
-                <div class="label-xs">{mKey}</div>
-                <div class="c-letter">{info.label}</div>
-                <div class="mono" style="font-size:11.5px;color:var(--ink-secondary);">{info.confidence.toFixed(1)}%</div>
-              </div>
-            {/each}
-          </div>
-        {:else if inspectorTab === 'top5'}
-          <div class="meter-list" style="max-width:640px;">
-            {#each pred.top5 as item, idx}
-              <div>
-                <div class="meter-head mono">
-                  <span>0{idx + 1} &nbsp; Huruf {item.label}</span>
-                  <span>{item.score.toFixed(1)}% <span style="color:var(--ink-muted);">(d={item.distance})</span></span>
-                </div>
-                <div class="meter-track">
-                  <div class="meter-fill {idx === 0 ? 'accent' : 'muted'}" style="width:{Math.max(3, item.score)}%"></div>
-                </div>
-              </div>
-            {/each}
-          </div>
-        {:else}
-          <div class="xai-split">
-            <div class="meter-list">
-              {#each pred.xai.regions as r}
-                {@const cls = r.match_pct >= 72 ? 'ok' : r.match_pct >= 48 ? 'warn' : 'err'}
-                <div>
-                  <div class="meter-head">
-                    <span>{r.region}</span>
-                    <span class="mono">{r.match_pct.toFixed(1)}%</span>
-                  </div>
-                  <div class="meter-track">
-                    <div class="meter-fill {cls}" style="width:{Math.max(4, r.match_pct)}%"></div>
-                  </div>
-                </div>
-              {/each}
-            </div>
-            <div class="callout">
-              <strong>Saran Koreksi Jari (Ref: {pred.xai.reference_label}):</strong><br />
-              {pred.xai.coaching_tip}
-            </div>
-          </div>
-        {/if}
-      </div>
-    {/if}
-  </section>
-
-  <!-- Full-Screen "Layar Lawan Bicara" Communication Overlay -->
-  <FullscreenSpeechModal
-    bind:open={fullscreenOpen}
-    text={spelledText}
-    onSpeak={() => speakAndRecord(spelledText)}
-    onSpace={() => appendChar(' ')}
-    onBackspace={() => (spelledChars = spelledChars.slice(0, -1))}
-    onClear={() => (spelledChars = [])}
-  />
 </div>
 
 <style>
@@ -1249,6 +820,7 @@
     grid-template-columns: 1.24fr 0.96fr;
     gap: 20px;
     align-items: start;
+    padding-bottom: 44px;
   }
 
   .left-stack {
@@ -1295,7 +867,6 @@
     flex-wrap: wrap;
   }
 
-  /* Overlay Switch Bar */
   .overlay-bar {
     display: flex;
     align-items: center;
@@ -1345,12 +916,6 @@
 
   .sw-dot.on { background: var(--ok); }
   .sw-dot.cyan.on { background: #38BDF8; }
-
-  .ghost-picker {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
 
   .ghost-select {
     height: 28px;
@@ -1503,7 +1068,6 @@
     margin-top: 8px;
   }
 
-  /* Custom Obsidian Pill Toggle Switches */
   .stage-foot {
     display: flex;
     align-items: center;
@@ -1515,7 +1079,7 @@
   .check-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     flex-wrap: wrap;
   }
 
@@ -1533,9 +1097,7 @@
     transition: color 150ms ease;
   }
 
-  .obs-toggle-wrap:hover {
-    color: var(--ink);
-  }
+  .obs-toggle-wrap:hover { color: var(--ink); }
 
   .obs-switch {
     position: relative;
@@ -1565,68 +1127,8 @@
     transition: transform 220ms cubic-bezier(0.22, 1.25, 0.36, 1);
   }
 
-  .obs-switch.on .obs-thumb {
-    transform: translateX(14px);
-  }
+  .obs-switch.on .obs-thumb { transform: translateX(14px); }
 
-  .mini-seg {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: var(--radius-pill);
-    background: var(--bg-nested);
-    border: 1px solid var(--line-subtle);
-  }
-
-  .mini-seg-btn {
-    height: 22px;
-    padding: 0 7px;
-    border: none;
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--ink-muted);
-    font-size: 10.5px;
-    cursor: pointer;
-    transition: background 140ms ease, color 140ms ease;
-  }
-
-  .mini-seg-btn.active {
-    background: var(--action-bg);
-    color: var(--action-ink);
-    font-weight: 600;
-  }
-
-  /* Telemetry Bar */
-  .telemetry-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line-subtle);
-  }
-
-  .telemetry-readout {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    font-size: 11px;
-    color: var(--ink-muted);
-  }
-
-  .telemetry-readout strong {
-    color: var(--ink-secondary);
-    font-weight: 600;
-  }
-
-  .telemetry-readout .sep {
-    opacity: 0.45;
-  }
-
-  /* Right Column */
   .comm-col {
     display: flex;
     flex-direction: column;
@@ -1658,14 +1160,8 @@
     flex-shrink: 0;
   }
 
-  .commit-svg {
-    position: absolute;
-    inset: 0;
-  }
-
-  .commit-arc {
-    transition: stroke-dashoffset 110ms linear, stroke 180ms ease;
-  }
+  .commit-svg { position: absolute; inset: 0; }
+  .commit-arc { transition: stroke-dashoffset 110ms linear, stroke 180ms ease; }
 
   .reading-letter-ring {
     position: relative;
@@ -1696,11 +1192,7 @@
     margin-bottom: 10px;
   }
 
-  .reading-msg.ood-msg {
-    color: var(--err);
-    font-weight: 500;
-  }
-
+  .reading-msg.ood-msg { color: var(--err); font-weight: 500; }
   .reading-msg.muted { margin-bottom: 0; color: var(--ink-muted); }
 
   .top3-list {
@@ -1717,12 +1209,7 @@
     gap: 8px;
   }
 
-  .top3-lbl {
-    font-size: 11px;
-    color: var(--ink-muted);
-    font-weight: 600;
-  }
-
+  .top3-lbl { font-size: 11px; color: var(--ink-muted); font-weight: 600; }
   .top3-lbl.top { color: var(--ink); }
 
   .top3-track {
@@ -1743,85 +1230,9 @@
   .top3-fill.warn { background: var(--warn); }
   .top3-fill.err { background: var(--err); }
 
-  .top3-val {
-    font-size: 11px;
-    color: var(--ink-secondary);
-    text-align: right;
-  }
+  .top3-val { font-size: 11px; color: var(--ink-secondary); text-align: right; }
 
-  .reading-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .active-hitl {
-    border-color: var(--accent-border) !important;
-    color: var(--accent-text) !important;
-  }
-
-  .hitl-popover {
-    margin-top: 12px;
-    padding: 12px 14px;
-    border-radius: 10px;
-    background: var(--bg-nested);
-    border: 1px solid var(--accent-border);
-  }
-
-  .hitl-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-
-  .hitl-close {
-    background: transparent;
-    border: none;
-    color: var(--ink-muted);
-    cursor: pointer;
-    padding: 2px;
-  }
-
-  .hitl-grid {
-    display: grid;
-    grid-template-columns: repeat(11, minmax(0, 1fr));
-    gap: 5px;
-  }
-
-  .hitl-letter-btn {
-    height: 30px;
-    border-radius: 7px;
-    border: 1px solid var(--line);
-    background: var(--bg-surface);
-    color: var(--ink);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
-  }
-
-  .hitl-letter-btn:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    transform: translateY(-1px);
-  }
-
-  .hitl-letter-btn.predicted { opacity: 0.45; }
-
-  .hitl-queue-card {
-    padding: 12px 16px;
-    border-radius: var(--radius-card);
-    background: var(--bg-surface);
-    border: 1px solid var(--accent-border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
+  .reading-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
   .consensus-strip {
     margin-top: 14px;
@@ -1836,12 +1247,7 @@
     gap: 8px;
   }
 
-  .cs-votes {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
+  .cs-votes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 
   .cs-pill {
     display: inline-flex;
@@ -1886,11 +1292,7 @@
     color: var(--ink);
   }
 
-  .xai-inline-text {
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--ink-secondary);
-  }
+  .xai-inline-text { font-size: 12px; line-height: 1.5; color: var(--ink-secondary); }
 
   .amber-mark {
     background: var(--accent-soft);
@@ -1900,12 +1302,7 @@
     font-weight: 600;
   }
 
-  .finger-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    margin-top: 9px;
-  }
+  .finger-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 
   .f-chip {
     display: inline-flex;
@@ -1919,24 +1316,14 @@
     color: var(--ink-secondary);
   }
 
-  .f-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    display: inline-block;
-  }
-
+  .f-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
   .f-chip.optimal .f-dot { background: #10B981; }
   .f-chip.warning { border-color: var(--warn-border); }
   .f-chip.warning .f-dot { background: #F59E0B; }
   .f-chip.error { border-color: var(--err-border); color: var(--err); }
   .f-chip.error .f-dot { background: #EF4444; }
 
-  /* Word Builder */
-  .composer-inner {
-    display: flex;
-    flex-direction: column;
-  }
+  .composer-inner { display: flex; flex-direction: column; }
 
   .composer-head {
     display: flex;
@@ -1960,10 +1347,7 @@
     margin-bottom: 12px;
   }
 
-  .tray-placeholder {
-    font-size: 12.5px;
-    color: var(--ink-muted);
-  }
+  .tray-placeholder { font-size: 12.5px; color: var(--ink-muted); }
 
   .keycap {
     display: inline-grid;
@@ -1980,11 +1364,7 @@
     color: var(--ink);
   }
 
-  .keycap.space {
-    min-width: 16px;
-    background: transparent;
-    border-style: dashed;
-  }
+  .keycap.space { min-width: 16px; background: transparent; border-style: dashed; }
 
   .suggest-row {
     display: flex;
@@ -2009,48 +1389,10 @@
     transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
   }
 
-  .suggest-chip:hover {
-    border-color: var(--line-strong);
-    color: var(--ink);
-  }
-
-  .suggest-chip.fuzzy {
-    border-color: var(--accent-border);
-    color: var(--accent-text);
-  }
-
-  .suggest-chip.exact {
-    border-color: var(--ok-border);
-    background: var(--ok-bg);
-    color: var(--ok);
-  }
-
+  .suggest-chip:hover { border-color: var(--line-strong); color: var(--ink); }
+  .suggest-chip.fuzzy { border-color: var(--accent-border); color: var(--accent-text); }
+  .suggest-chip.exact { border-color: var(--ok-border); background: var(--ok-bg); color: var(--ok); }
   .fuzzy-mark { opacity: 0.75; font-weight: 700; }
-
-  .speech-history-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-
-  .history-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--ok-border);
-    background: var(--ok-bg);
-    color: var(--ok);
-    font-size: 11.5px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: transform 150ms var(--ease);
-  }
-
-  .history-pill:hover { transform: translateY(-1px); }
 
   .composer-foot {
     padding-top: 10px;
@@ -2062,111 +1404,15 @@
     gap: 8px;
   }
 
-  /* Collapsible AI Inspector */
-  .inspector-band { padding-bottom: 36px; }
-
-  .inspector-toggle {
-    width: 100%;
-    padding: 18px 24px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--bg-surface);
-    color: var(--ink);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    cursor: pointer;
-    box-shadow: var(--shadow-card);
-    transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
-  }
-
-  .inspector-toggle[aria-expanded="true"] {
-    border-radius: var(--radius-card) var(--radius-card) 0 0;
-  }
-
-  .inspector-toggle:hover {
-    background: var(--bg-hover);
-    border-color: var(--line-strong);
-  }
-
-  .inspector-toggle-title { font-size: 13.5px; font-weight: 500; }
-
-  .inspector-body {
-    padding: 20px 24px 26px 24px;
-    background: var(--bg-surface);
-    border: 1px solid var(--line);
-    border-top: none;
-    border-radius: 0 0 var(--radius-card) var(--radius-card);
-    box-shadow: var(--shadow-card);
-  }
-
-  .inspector-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding-bottom: 14px;
-    margin-bottom: 20px;
-    border-bottom: 1px solid var(--line-subtle);
-  }
-
-  .consensus-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 12px;
-  }
-
-  .c-cell {
-    position: relative;
-    padding: 16px 12px;
-    text-align: center;
-    background: var(--bg-nested);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-  }
-
-  .c-cell.active {
-    background: var(--bg-surface);
-    border-color: var(--accent-border);
-  }
-
-  .c-letter {
-    font-family: var(--font-display);
-    font-size: 30px;
-    font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-    margin: 6px 0 4px 0;
-    color: var(--ink);
-  }
-
-  .c-cell.active .c-letter { color: var(--accent-text); }
-
-  .xai-split {
-    display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
-    gap: 28px;
-    align-items: start;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .obs-thumb { transition: none; }
   }
 
   @media (max-width: 1080px) {
     .studio-grid { grid-template-columns: 1fr; }
-    .xai-split { grid-template-columns: 1fr; }
   }
 
   @media (max-width: 720px) {
-    .inspector-toggle, .inspector-body {
-      padding-left: 16px;
-      padding-right: 16px;
-    }
-    .consensus-grid { grid-template-columns: repeat(2, 1fr); }
-    .hitl-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .reading-hero { grid-template-columns: 1fr; justify-items: center; }
     .reading-info { width: 100%; }
   }
