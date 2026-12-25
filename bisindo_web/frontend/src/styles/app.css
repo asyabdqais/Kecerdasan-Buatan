@@ -742,19 +742,3 @@ code {
     grid-template-columns: 1fr;
   }
 }
-
-/* ==========================================================================
-   Contextual Custom Cursor (Desktop Fine-Pointer Only)
-   ========================================================================== */
-@media (pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference) {
-  html.has-custom-cursor,
-  html.has-custom-cursor * {
-    cursor: none !important;
-  }
-
-  html.has-custom-cursor select,
-  html.has-custom-cursor option,
-  html.has-custom-cursor input[type="file"] {
-    cursor: auto !important;
-  }
-}

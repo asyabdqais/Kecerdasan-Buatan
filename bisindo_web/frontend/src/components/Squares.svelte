@@ -53,10 +53,19 @@
     let dpr = 1;
     let isMobileViewport = window.innerWidth < 768;
     let visible = true;
+    let cachedRect = null;
+    let cachedInvMatrix = null;
 
     // Smoothed lit cells map: key -> opacity [0..1]
     const litCells = new Map();
     const cellKey = (gx, gy) => `${gx},${gy}`;
+
+    function refreshGeometryCache() {
+      cachedRect = container.getBoundingClientRect();
+      const style = window.getComputedStyle(container.parentElement || container);
+      const transform = style.transform;
+      cachedInvMatrix = transform && transform !== 'none' ? new DOMMatrix(transform).inverse() : null;
+    }
 
     function resize() {
       const rect = container.getBoundingClientRect();
@@ -64,28 +73,25 @@
       width = Math.max(1, container.clientWidth || rect.width);
       height = Math.max(1, container.clientHeight || rect.height);
       isMobileViewport = window.innerWidth < 768;
-      // Keep DPR at 1 on mobile to preserve scroll & webcam FPS
-      dpr = isMobileViewport ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+      // Cap DPR at 1.5 on desktop and 1 on mobile for buttery 60fps
+      dpr = isMobileViewport ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
+      refreshGeometryCache();
     }
 
     function clientToLocal(clientX, clientY) {
-      // Exact inverse mapping even when an ancestor has CSS rotate/scale
-      const rect = container.getBoundingClientRect();
+      if (!cachedRect) refreshGeometryCache();
+      const rect = cachedRect;
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
       let dx = clientX - cx;
       let dy = clientY - cy;
 
-      // Invert ancestor transform matrix (supports scale + rotate)
-      const style = window.getComputedStyle(container.parentElement || container);
-      const transform = style.transform;
-      if (transform && transform !== 'none') {
-        const m = new DOMMatrix(transform).inverse();
-        const pt = new DOMPoint(dx, dy).matrixTransform(m);
+      if (cachedInvMatrix) {
+        const pt = new DOMPoint(dx, dy).matrixTransform(cachedInvMatrix);
         dx = pt.x;
         dy = pt.y;
       }
@@ -230,8 +236,11 @@
       else if (visible) startLoop();
     };
 
+    const onScroll = () => { cachedRect = null; };
+
     mq?.addEventListener('change', onMotionChange);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisChange);
     resize();
     startLoop();
@@ -243,6 +252,7 @@
       io.disconnect();
       mq?.removeEventListener('change', onMotionChange);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisChange);
     };
   });

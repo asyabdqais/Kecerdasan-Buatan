@@ -29,6 +29,7 @@ function createStore() {
   let loading = $state(true);
   let serverStatus = $state('Memuat...');
   let latencyMs = $state(null);
+  let cameraActive = $state(false);
 
   // Cross-view handoff states
   let studioAutoAction = $state(null); // 'camera' | 'sim' | 'text2sign' | null
@@ -189,6 +190,8 @@ function createStore() {
     get serverStatus() { return serverStatus; },
     set serverStatus(v) { serverStatus = v; },
     get latencyMs() { return latencyMs; },
+    get cameraActive() { return cameraActive; },
+    set cameraActive(v) { cameraActive = Boolean(v); },
     get studioAutoAction() { return studioAutoAction; },
     set studioAutoAction(v) { studioAutoAction = v; },
     get academyLaunch() { return academyLaunch; },

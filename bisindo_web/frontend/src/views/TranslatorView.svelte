@@ -143,6 +143,7 @@
       await videoEl.play();
 
       cameraActive = true;
+      app.cameraActive = true;
       hasVisual = true;
       voteWindow = [];
       smoothedLetter = null;
@@ -241,6 +242,7 @@
       stream = null;
     }
     cameraActive = false;
+    app.cameraActive = false;
     framingWarning = null;
     smoothedLetter = null;
     resetHold();
@@ -531,7 +533,7 @@
             <!-- Camera / Visual Viewport -->
             <div class="viewport">
               <video bind:this={videoEl} autoplay playsinline muted></video>
-              <canvas bind:this={canvasEl} width="960" height="600" data-cursor="precision"></canvas>
+              <canvas bind:this={canvasEl} width="960" height="600"></canvas>
 
               {#if cameraActive && framingWarning}
                 <div class="stage-pill-warn" transition:fade={{ duration: 150 }}>

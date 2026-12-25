@@ -207,6 +207,7 @@
       await videoEl.play();
 
       cameraActive = true;
+      app.cameraActive = true;
       hasPreviewPhoto = false;
       holdStart = 0;
       holdPct = 0;
@@ -332,6 +333,7 @@
       stream = null;
     }
     cameraActive = false;
+    app.cameraActive = false;
     holdStart = 0;
     holdPct = 0;
     passLock = false;
@@ -667,7 +669,7 @@
 
         <div class="cam-stage">
           <video bind:this={videoEl} autoplay playsinline muted></video>
-          <canvas bind:this={canvasEl} width="640" height="400" data-cursor="precision"></canvas>
+          <canvas bind:this={canvasEl} width="640" height="400"></canvas>
           <div class="hold-bar"><div class="hold-fill" style="width:{holdPct}%"></div></div>
 
           {#if !cameraActive && !hasPreviewPhoto}

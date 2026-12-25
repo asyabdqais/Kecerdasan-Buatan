@@ -57,7 +57,7 @@
     function resize() {
       width = Math.max(1, container.clientWidth);
       height = Math.max(1, container.clientHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -144,17 +144,32 @@
       }
     }
 
-    function onMove(e) {
-      const rect = container.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      pointer.active = x >= 0 && x <= rect.width && y >= 0 && y <= rect.height;
-      pointer.x = x;
-      pointer.y = y;
+    let cachedRect = null;
+
+    function onEnter() {
+      if (visible) cachedRect = container.getBoundingClientRect();
     }
 
+    function onMove(e) {
+      if (!visible || e.pointerType === 'touch') return;
+      if (!cachedRect) cachedRect = container.getBoundingClientRect();
+      pointer.active = true;
+      pointer.x = e.clientX - cachedRect.left;
+      pointer.y = e.clientY - cachedRect.top;
+    }
+
+    function onLeave() {
+      cachedRect = null;
+      pointer.active = false;
+    }
+
+    const onVis = () => {
+      if (document.hidden) stop();
+      else if (visible) start();
+    };
+
     redrawFn = draw;
-    const ro = new ResizeObserver(resize);
+    const ro = new ResizeObserver(() => { cachedRect = null; resize(); });
     ro.observe(container);
     const io = new IntersectionObserver((entries) => {
       visible = entries.some((e) => e.isIntersecting);
@@ -163,7 +178,10 @@
     });
     io.observe(container);
 
-    window.addEventListener('pointermove', onMove, { passive: true });
+    container.addEventListener('pointerenter', onEnter, { passive: true });
+    container.addEventListener('pointermove', onMove, { passive: true });
+    container.addEventListener('pointerleave', onLeave, { passive: true });
+    document.addEventListener('visibilitychange', onVis);
     resize();
     start();
 
@@ -172,7 +190,10 @@
       stop();
       ro.disconnect();
       io.disconnect();
-      window.removeEventListener('pointermove', onMove);
+      container.removeEventListener('pointerenter', onEnter);
+      container.removeEventListener('pointermove', onMove);
+      container.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('visibilitychange', onVis);
     };
   });
 </script>

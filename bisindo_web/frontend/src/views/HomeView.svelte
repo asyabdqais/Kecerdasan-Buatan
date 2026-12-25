@@ -1,6 +1,5 @@
 <script>
   import { onMount } from 'svelte';
-  import { Spring } from 'svelte/motion';
   import { fade } from 'svelte/transition';
   import { app } from '../lib/store.svelte.js';
   import Icon from '../components/Icon.svelte';
@@ -16,11 +15,11 @@
   let commandText = $state('');
   let heroMounted = $state(false);
   let heroEl = $state(null);
-  let allowParallax = $state(false);
-
-  // Smooth damped mouse parallax springs normalized in [-1, 1]
-  const pointerX = new Spring(0, { stiffness: 0.06, damping: 0.38 });
-  const pointerY = new Spring(0, { stiffness: 0.06, damping: 0.38 });
+  let allowParallax = false;
+  let heroRect = null;
+  let pxPending = 0;
+  let pyPending = 0;
+  let parallaxRaf = 0;
 
   const isDark = $derived(app.theme === 'dark');
   const guides = $derived(app.bootstrap?.guides || []);
@@ -119,21 +118,30 @@
 
   onMount(() => {
     const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const mqDesktop = window.matchMedia('(min-width: 1080px)');
+    const mqDesktop = window.matchMedia('(min-width: 1080px) and (pointer: fine)');
+
+    const resetParallax = () => {
+      if (heroEl) {
+        heroEl.style.setProperty('--px', '0');
+        heroEl.style.setProperty('--py', '0');
+      }
+    };
 
     const syncParallax = () => {
       allowParallax = !mqMotion.matches && mqDesktop.matches;
-      if (!allowParallax) {
-        pointerX.target = 0;
-        pointerY.target = 0;
-      }
+      heroRect = null;
+      if (!allowParallax) resetParallax();
     };
+
+    const invalidateRect = () => { heroRect = null; };
 
     syncParallax();
     mqMotion.addEventListener('change', syncParallax);
     mqDesktop.addEventListener('change', syncParallax);
-    window.addEventListener('pointermove', handleHeroPointerMove, { passive: true });
-    document.documentElement.addEventListener('pointerleave', handleHeroPointerLeave);
+    window.addEventListener('resize', invalidateRect, { passive: true });
+    window.addEventListener('scroll', invalidateRect, { passive: true });
+    heroEl?.addEventListener('pointermove', handleHeroPointerMove, { passive: true });
+    heroEl?.addEventListener('pointerleave', handleHeroPointerLeave, { passive: true });
 
     const frame = requestAnimationFrame(() => {
       heroMounted = true;
@@ -141,37 +149,42 @@
 
     return () => {
       cancelAnimationFrame(frame);
+      if (parallaxRaf) cancelAnimationFrame(parallaxRaf);
       mqMotion.removeEventListener('change', syncParallax);
       mqDesktop.removeEventListener('change', syncParallax);
-      window.removeEventListener('pointermove', handleHeroPointerMove);
-      document.documentElement.removeEventListener('pointerleave', handleHeroPointerLeave);
+      window.removeEventListener('resize', invalidateRect);
+      window.removeEventListener('scroll', invalidateRect);
+      heroEl?.removeEventListener('pointermove', handleHeroPointerMove);
+      heroEl?.removeEventListener('pointerleave', handleHeroPointerLeave);
     };
   });
 
+  function flushHeroParallax() {
+    parallaxRaf = 0;
+    if (!heroEl) return;
+    heroEl.style.setProperty('--px', pxPending.toFixed(3));
+    heroEl.style.setProperty('--py', pyPending.toFixed(3));
+  }
+
   function handleHeroPointerMove(e) {
-    if (!allowParallax || !heroEl) return;
-    const rect = heroEl.getBoundingClientRect();
-    if (e.clientY < rect.top - 40 || e.clientY > rect.bottom + 40) {
-      pointerX.target = 0;
-      pointerY.target = 0;
-      return;
+    if (!allowParallax || !heroEl || e.pointerType === 'touch') return;
+    if (!heroRect) heroRect = heroEl.getBoundingClientRect();
+    const nx = ((e.clientX - heroRect.left) / Math.max(1, heroRect.width) - 0.5) * 2;
+    const ny = ((e.clientY - heroRect.top) / Math.max(1, heroRect.height) - 0.5) * 2;
+    pxPending = Math.max(-1, Math.min(1, nx));
+    pyPending = Math.max(-1, Math.min(1, ny));
+    if (!parallaxRaf) {
+      parallaxRaf = requestAnimationFrame(flushHeroParallax);
     }
-    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-    const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-    pointerX.target = Math.max(-1, Math.min(1, nx));
-    pointerY.target = Math.max(-1, Math.min(1, ny));
   }
 
   function handleHeroPointerLeave() {
-    pointerX.target = 0;
-    pointerY.target = 0;
-  }
-
-  function pStyle(depthX, depthY) {
-    if (!allowParallax) return '';
-    const tx = (pointerX.current * depthX).toFixed(2);
-    const ty = (pointerY.current * depthY).toFixed(2);
-    return `transform: translate3d(${tx}px, ${ty}px, 0);`;
+    heroRect = null;
+    pxPending = 0;
+    pyPending = 0;
+    if (!parallaxRaf) {
+      parallaxRaf = requestAnimationFrame(flushHeroParallax);
+    }
   }
 
   function decimalPlaces(val) {
@@ -224,6 +237,7 @@
   <!-- ==================== OBSIDIAN MOTION HERO ==================== -->
   <section
     bind:this={heroEl}
+    aria-label="Hero Isyarat BISINDO"
     class="hero-stage"
     class:hero-mounted={heroMounted}
   >
@@ -271,7 +285,7 @@
                 />
               </svg>
             </div>
-            <div class="card-parallax" style={pStyle(-14, -10)}>
+            <div class="card-parallax" style="--dx:-14px; --dy:-10px;">
               <div class="card-float float-a">
                 <SpotlightCard
                   spotlightColor={isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(9, 9, 11, 0.045)'}
@@ -319,7 +333,7 @@
 
           <!-- Widget 2: Competitive Model Rank Card -->
           <div class="card-entrance enter-bl">
-            <div class="card-parallax" style={pStyle(-10, 12)}>
+            <div class="card-parallax" style="--dx:-10px; --dy:12px;">
               <div class="card-float float-b">
                 <SpotlightCard
                   spotlightColor={isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(9, 9, 11, 0.045)'}
@@ -448,7 +462,7 @@
                 />
               </svg>
             </div>
-            <div class="card-parallax" style={pStyle(15, -11)}>
+            <div class="card-parallax" style="--dx:15px; --dy:-11px;">
               <div class="card-float float-c">
                 <SpotlightCard
                   spotlightColor={isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(9, 9, 11, 0.045)'}
@@ -509,7 +523,7 @@
 
           <!-- Widget 4: Quoted XAI Citation Card + Anchored Callout -->
           <div class="card-entrance enter-br">
-            <div class="card-parallax" style={pStyle(11, 14)}>
+            <div class="card-parallax" style="--dx:11px; --dy:14px;">
               <div class="card-float float-d">
                 <SpotlightCard
                   spotlightColor={isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(9, 9, 11, 0.045)'}
@@ -1140,10 +1154,16 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
 
-  /* Layer B: Mouse Parallax Wrapper */
+  /* Layer B: Zero-Re-Render CSS Mouse Parallax Wrapper */
   .card-parallax {
     pointer-events: none;
     will-change: transform;
+    transform: translate3d(
+      calc(var(--px, 0) * var(--dx, 0px)),
+      calc(var(--py, 0) * var(--dy, 0px)),
+      0
+    );
+    transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   /* Layer C: Continuous Asynchronous Ambient Float (Desktop >= 1080px) */

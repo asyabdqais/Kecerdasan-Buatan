@@ -46,7 +46,7 @@
     function resize() {
       width = Math.max(1, container.clientWidth);
       height = Math.max(1, container.clientHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -118,29 +118,45 @@
       }
     }
 
+    let cachedRect = null;
+
+    function onPointerEnter() {
+      if (interactive && visible) cachedRect = container.getBoundingClientRect();
+    }
+
     function onPointerMove(e) {
-      if (!interactive || !visible) return;
-      const rect = container.getBoundingClientRect();
-      const lx = e.clientX - rect.left;
-      const ly = e.clientY - rect.top;
-      if (lx >= -proximity && lx <= rect.width + proximity && ly >= -proximity && ly <= rect.height + proximity) {
-        if (!pointer.active) {
-          smooth.x = lx;
-          smooth.y = ly;
-        }
-        pointer.x = lx;
-        pointer.y = ly;
-        pointer.active = true;
-        wake();
-      } else if (pointer.active) {
+      if (!interactive || !visible || e.pointerType === 'touch') return;
+      if (!cachedRect) cachedRect = container.getBoundingClientRect();
+      const lx = e.clientX - cachedRect.left;
+      const ly = e.clientY - cachedRect.top;
+      if (!pointer.active) {
+        smooth.x = lx;
+        smooth.y = ly;
+      }
+      pointer.x = lx;
+      pointer.y = ly;
+      pointer.active = true;
+      wake();
+    }
+
+    function onPointerLeave() {
+      cachedRect = null;
+      if (pointer.active) {
         pointer.active = false;
         draw();
       }
     }
 
+    const onVis = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     redrawFn = draw;
 
-    const ro = new ResizeObserver(resize);
+    const ro = new ResizeObserver(() => { cachedRect = null; resize(); });
     ro.observe(container);
     const io = new IntersectionObserver((entries) => {
       visible = entries.some((e) => e.isIntersecting);
@@ -153,7 +169,10 @@
     });
     io.observe(container);
 
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    container.addEventListener('pointerenter', onPointerEnter, { passive: true });
+    container.addEventListener('pointermove', onPointerMove, { passive: true });
+    container.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    document.addEventListener('visibilitychange', onVis);
     resize();
 
     return () => {
@@ -161,7 +180,10 @@
       cancelAnimationFrame(rafId);
       ro.disconnect();
       io.disconnect();
-      window.removeEventListener('pointermove', onPointerMove);
+      container.removeEventListener('pointerenter', onPointerEnter);
+      container.removeEventListener('pointermove', onPointerMove);
+      container.removeEventListener('pointerleave', onPointerLeave);
+      document.removeEventListener('visibilitychange', onVis);
     };
   });
 </script>

@@ -1,13 +1,12 @@
 <script>
-  import { Spring } from 'svelte/motion';
-
   /**
-   * React Bits `TiltedCard` — Smooth 3D spring pointer-tracking tilt card
-   * with restrained obsidian sheen and scale lift on hover.
+   * Zero-lag TiltedCard:
+   * - Direct DOM transform & CSS custom properties (--gx, --gy), zero Svelte state per pixel.
+   * - Caches bounding rect on pointerenter; no Spring RAF loops.
    */
   let {
-    rotateAmplitude = 10,
-    scaleOnHover = 1.035,
+    rotateAmplitude = 9,
+    scaleOnHover = 1.03,
     padding = '14px',
     as = 'button',
     onclick = undefined,
@@ -16,37 +15,32 @@
   } = $props();
 
   let el = $state(null);
-  const rx = new Spring(0, { stiffness: 0.14, damping: 0.42 });
-  const ry = new Spring(0, { stiffness: 0.14, damping: 0.42 });
-  const sc = new Spring(1, { stiffness: 0.18, damping: 0.48 });
-  let glareX = $state(50);
-  let glareY = $state(50);
-  let hovered = $state(false);
+  let cachedRect = null;
+
+  function onEnter(e) {
+    if (!el || e.pointerType === 'touch') return;
+    cachedRect = el.getBoundingClientRect();
+    el.style.setProperty('--sheen-op', '1');
+  }
 
   function onMove(e) {
-    if (!el) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const rect = el.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / Math.max(1, rect.width);
-    const py = (e.clientY - rect.top) / Math.max(1, rect.height);
-    rx.target = (0.5 - py) * rotateAmplitude * 2;
-    ry.target = (px - 0.5) * rotateAmplitude * 2;
-    sc.target = scaleOnHover;
-    glareX = Math.round(px * 100);
-    glareY = Math.round(py * 100);
-    hovered = true;
+    if (!el || e.pointerType === 'touch') return;
+    if (!cachedRect) cachedRect = el.getBoundingClientRect();
+    const px = Math.max(0, Math.min(1, (e.clientX - cachedRect.left) / Math.max(1, cachedRect.width)));
+    const py = Math.max(0, Math.min(1, (e.clientY - cachedRect.top) / Math.max(1, cachedRect.height)));
+    const rx = ((0.5 - py) * rotateAmplitude * 1.8).toFixed(2);
+    const ry = ((px - 0.5) * rotateAmplitude * 1.8).toFixed(2);
+    el.style.transform = `perspective(800px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${scaleOnHover})`;
+    el.style.setProperty('--gx', `${Math.round(px * 100)}%`);
+    el.style.setProperty('--gy', `${Math.round(py * 100)}%`);
   }
 
   function onLeave() {
-    rx.target = 0;
-    ry.target = 0;
-    sc.target = 1;
-    hovered = false;
+    cachedRect = null;
+    if (!el) return;
+    el.style.setProperty('--sheen-op', '0');
+    el.style.transform = '';
   }
-
-  const transformStyle = $derived(
-    `transform: perspective(800px) rotateX(${rx.current.toFixed(2)}deg) rotateY(${ry.current.toFixed(2)}deg) scale(${sc.current.toFixed(3)});`
-  );
 </script>
 
 {#if as === 'button'}
@@ -54,17 +48,13 @@
     bind:this={el}
     type="button"
     class="tilted-card {className}"
-    style="{transformStyle} padding:{padding};"
+    style="padding:{padding};"
+    onpointerenter={onEnter}
     onpointermove={onMove}
     onpointerleave={onLeave}
     {onclick}
   >
-    <span
-      class="tilted-sheen"
-      class:visible={hovered}
-      style="background: radial-gradient(circle at {glareX}% {glareY}%, rgba(255,255,255,0.09) 0%, transparent 65%);"
-      aria-hidden="true"
-    ></span>
+    <span class="tilted-sheen" aria-hidden="true"></span>
     <div class="tilted-inner">
       {@render children?.()}
     </div>
@@ -74,16 +64,12 @@
     bind:this={el}
     role="presentation"
     class="tilted-card {className}"
-    style="{transformStyle} padding:{padding};"
+    style="padding:{padding};"
+    onpointerenter={onEnter}
     onpointermove={onMove}
     onpointerleave={onLeave}
   >
-    <span
-      class="tilted-sheen"
-      class:visible={hovered}
-      style="background: radial-gradient(circle at {glareX}% {glareY}%, rgba(255,255,255,0.09) 0%, transparent 65%);"
-      aria-hidden="true"
-    ></span>
+    <span class="tilted-sheen" aria-hidden="true"></span>
     <div class="tilted-inner">
       {@render children?.()}
     </div>
@@ -103,7 +89,13 @@
     text-align: left;
     cursor: pointer;
     will-change: transform;
-    transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-base) var(--ease);
+    --gx: 50%;
+    --gy: 50%;
+    --sheen-op: 0;
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color var(--t-fast) var(--ease),
+      box-shadow var(--t-base) var(--ease);
   }
 
   .tilted-card:hover {
@@ -115,13 +107,10 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0;
-    transition: opacity 220ms ease;
+    opacity: var(--sheen-op, 0);
+    background: radial-gradient(circle at var(--gx) var(--gy), rgba(255, 255, 255, 0.08) 0%, transparent 65%);
+    transition: opacity 200ms ease;
     z-index: 1;
-  }
-
-  .tilted-sheen.visible {
-    opacity: 1;
   }
 
   .tilted-inner {
@@ -130,5 +119,13 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tilted-card {
+      transform: none !important;
+      transition: border-color var(--t-fast) var(--ease);
+    }
+    .tilted-sheen { display: none; }
   }
 </style>

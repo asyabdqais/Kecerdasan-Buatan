@@ -294,7 +294,6 @@
         bind:this={cardEl}
         role="button"
         tabindex="0"
-        data-cursor="grab"
         aria-pressed={isFlipped}
         aria-label="Kartu Kontributor {contributor.name} — {contributor.roleTag}. Klik untuk balik atau tarik lanyard."
         class="badge-drag-host"

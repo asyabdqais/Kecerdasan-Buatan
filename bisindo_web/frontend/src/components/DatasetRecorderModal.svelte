@@ -100,6 +100,7 @@
       videoEl.srcObject = media;
       await videoEl.play();
       cameraActive = true;
+      app.cameraActive = true;
 
       const loop = (now) => {
         if (!stream || !videoEl || !canvasEl) return;
@@ -174,6 +175,7 @@
       stream = null;
     }
     cameraActive = false;
+    app.cameraActive = false;
     liveHands = 0;
     liveConf = null;
     liveReady = false;

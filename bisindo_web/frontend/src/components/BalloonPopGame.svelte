@@ -26,7 +26,6 @@
   let sectionEl = $state(null);
   let stageEl = $state(null);
   let canvasEl = $state(null);
-  let hoverBallKind = $state('none'); // 'none' | 'balloon' | 'ood'
 
   let balls = [];
   let shockwaves = [];
@@ -194,23 +193,6 @@
     }
   }
 
-  function syncHoverBall(px, py) {
-    let next = 'none';
-    for (let i = balls.length - 1; i >= 0; i--) {
-      const b = balls[i];
-      const dx = px - b.x;
-      const dy = py - b.y;
-      if (dx * dx + dy * dy <= (b.r + 6) * (b.r + 6)) {
-        next = b.isOod ? 'ood' : 'balloon';
-        break;
-      }
-    }
-    if (next !== hoverBallKind) {
-      hoverBallKind = next;
-      sectionEl?.setAttribute('data-balloon-hover', next);
-    }
-  }
-
   function handlePointerMove(e) {
     if (!canvasEl) return;
     const rect = canvasEl.getBoundingClientRect();
@@ -223,17 +205,12 @@
     cursor.x = nx;
     cursor.y = ny;
     cursor.active = true;
-    syncHoverBall(nx, ny);
   }
 
   function handlePointerLeave() {
     cursor.active = false;
     cursor.vx = 0;
     cursor.vy = 0;
-    if (hoverBallKind !== 'none') {
-      hoverBallKind = 'none';
-      sectionEl?.setAttribute('data-balloon-hover', 'none');
-    }
   }
 
   function drawGlossySphere(ctx, b, dark) {
@@ -513,14 +490,7 @@
 </script>
 
 <!-- Pure Full-Bleed Glossy Ballpit Flush at the Bottom of the Page -->
-<section
-  bind:this={sectionEl}
-  id="balloon-game"
-  class="ballpit-footer"
-  data-cursor="target"
-  data-balloon-hover={hoverBallKind}
-  aria-hidden="true"
->
+<section bind:this={sectionEl} id="balloon-game" class="ballpit-footer" aria-hidden="true">
   <div bind:this={stageEl} class="bp-stage">
     <canvas
       bind:this={canvasEl}

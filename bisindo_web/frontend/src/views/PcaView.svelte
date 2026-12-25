@@ -357,7 +357,6 @@
       <div class="pca-frame">
         <canvas
           bind:this={canvasEl}
-          data-cursor="precision"
           onmousemove={handleMouseMove}
           onpointerdown={handlePointerDown}
           onmouseleave={() => (hoverPt = null)}

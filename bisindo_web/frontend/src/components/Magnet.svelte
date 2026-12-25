@@ -1,12 +1,10 @@
 <script>
-  import { onMount } from 'svelte';
-  import { Spring } from 'svelte/motion';
-
   /**
-   * React Bits `Magnet` — Subtle magnetic spring attraction on primary CTA controls.
+   * Zero-lag Magnet wrapper:
+   * - Local pointer listeners only (no global window mousemove, no Spring RAF loops).
+   * - Direct DOM transform with smooth CSS spring easing.
    */
   let {
-    padding = 42,
     strength = 5.5,
     disabled = false,
     className = '',
@@ -14,55 +12,37 @@
   } = $props();
 
   let wrapEl = $state(null);
-  const mx = new Spring(0, { stiffness: 0.16, damping: 0.45 });
-  const my = new Spring(0, { stiffness: 0.16, damping: 0.45 });
+  let innerEl = $state(null);
+  let cachedRect = null;
 
-  onMount(() => {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    if (reduce) return;
+  function onEnter(e) {
+    if (disabled || !wrapEl || e.pointerType === 'touch') return;
+    cachedRect = wrapEl.getBoundingClientRect();
+  }
 
-    const onMove = (e) => {
-      if (disabled || !wrapEl) {
-        mx.target = 0;
-        my.target = 0;
-        return;
-      }
-      const rect = wrapEl.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dx = e.clientX - cx;
-      const dy = e.clientY - cy;
-      if (
-        Math.abs(dx) < rect.width / 2 + padding &&
-        Math.abs(dy) < rect.height / 2 + padding
-      ) {
-        mx.target = dx / strength;
-        my.target = dy / strength;
-      } else {
-        mx.target = 0;
-        my.target = 0;
-      }
-    };
+  function onMove(e) {
+    if (disabled || !wrapEl || !innerEl || e.pointerType === 'touch') return;
+    if (!cachedRect) cachedRect = wrapEl.getBoundingClientRect();
+    const dx = (e.clientX - (cachedRect.left + cachedRect.width / 2)) / strength;
+    const dy = (e.clientY - (cachedRect.top + cachedRect.height / 2)) / strength;
+    innerEl.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`;
+  }
 
-    const onLeave = () => {
-      mx.target = 0;
-      my.target = 0;
-    };
-
-    window.addEventListener('pointermove', onMove, { passive: true });
-    document.addEventListener('pointerleave', onLeave);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerleave', onLeave);
-    };
-  });
+  function onLeave() {
+    cachedRect = null;
+    if (innerEl) innerEl.style.transform = 'translate3d(0px, 0px, 0)';
+  }
 </script>
 
-<span bind:this={wrapEl} class="magnet-wrap {className}">
-  <span
-    class="magnet-inner"
-    style="transform: translate3d({mx.current.toFixed(2)}px, {my.current.toFixed(2)}px, 0);"
-  >
+<span
+  bind:this={wrapEl}
+  role="presentation"
+  class="magnet-wrap {className}"
+  onpointerenter={onEnter}
+  onpointermove={onMove}
+  onpointerleave={onLeave}
+>
+  <span bind:this={innerEl} class="magnet-inner">
     {@render children?.()}
   </span>
 </span>
@@ -72,8 +52,17 @@
     display: inline-flex;
     position: relative;
   }
+
   .magnet-inner {
     display: inline-flex;
     will-change: transform;
+    transition: transform 240ms cubic-bezier(0.22, 1.2, 0.36, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .magnet-inner {
+      transform: none !important;
+      transition: none;
+    }
   }
 </style>
