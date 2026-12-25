@@ -166,7 +166,7 @@
       aria-expanded={!collapsed}
     >
       <span class="radar-dot" class:live={hasPoint} class:ood={isOod}></span>
-      <span class="radar-title">Radar PCA 2D Langsung</span>
+      <span class="radar-title">Radar PCA 2D</span>
       {#if hasPoint && pcaPoint}
         <span class="mono radar-coords">({pcaPoint.x.toFixed(2)}, {pcaPoint.y.toFixed(2)})</span>
       {/if}
@@ -206,7 +206,7 @@
           </span>
         {:else}
           <div class="radar-empty">
-            <span class="radar-empty-pill mono">Menunggu vektor pose 128-D...</span>
+            <span class="radar-empty-pill mono">Menunggu pose...</span>
           </div>
         {/if}
       </div>

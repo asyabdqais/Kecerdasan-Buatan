@@ -297,8 +297,8 @@
   <PageHeader
     title="Ruang Fitur PCA 2D"
     subtitle={pca
-      ? `Proyeksi pose tangan 128 dimensi ke 2 dimensi (PC1 ${pca.explained_variance[0]}% + PC2 ${pca.explained_variance[1]}%) — tersinkron langsung dengan posisi tangan terakhir dari Penerjemah.`
-      : 'Proyeksi pose tangan 128 dimensi ke 2 dimensi — tersinkron langsung dengan posisi tangan terakhir dari Penerjemah.'}
+      ? `Proyeksi 128-D ke 2D (PC1 ${pca.explained_variance[0]}% · PC2 ${pca.explained_variance[1]}%).`
+      : 'Proyeksi fitur tangan 128-D ke ruang klaster 2D.'}
     background="dotgrid-static"
     titleEffect="split"
   >
@@ -369,10 +369,6 @@
           </button>
         {/each}
       </div>
-
-      <p class="helper-note">
-        Arahkan kursor pada titik untuk melihat nomor sampel, atau klik tombol huruf untuk mengisolasi klaster tertentu.
-      </p>
     </ObsidianCard>
 
     <div class="pca-side">
@@ -381,9 +377,6 @@
           <div class="side-title">
             <ShinyText text="Proyeksi Query Aktif" speed={4.5} />
           </div>
-          <p class="side-sub">
-            Hasil deteksi terakhir dari Penerjemah ditampilkan bersama garis putus-putus menuju 3 tetangga Manhattan terdekat.
-          </p>
 
           <div class="query-box">
             {#if app.pcaQuery}
@@ -410,7 +403,7 @@
                 {/each}
               </div>
             {:else}
-              <span style="color:var(--ink-muted);">Belum ada titik query aktif. Jalankan kamera di Penerjemah atau klik tombol di bawah.</span>
+              <span style="color:var(--ink-muted);">Belum ada titik aktif.</span>
             {/if}
           </div>
 
@@ -585,12 +578,6 @@
     display: block;
   }
 
-  .helper-note {
-    margin-top: 12px;
-    font-size: 12px;
-    color: var(--ink-muted);
-  }
-
   .pca-side {
     display: flex;
     flex-direction: column;
@@ -606,15 +593,8 @@
     font-size: 15px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    margin-bottom: 8px;
+    margin-bottom: 12px;
     color: var(--ink);
-  }
-
-  .side-sub {
-    font-size: 12.5px;
-    color: var(--ink-secondary);
-    margin-bottom: 14px;
-    line-height: 1.5;
   }
 
   .query-box {

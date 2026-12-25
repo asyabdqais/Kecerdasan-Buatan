@@ -292,7 +292,7 @@
 
             {#if !cameraActive}
               <div class="rec-cam-empty">
-                <p>Aktifkan kamera untuk merekam burst 10 sampel secara otomatis saat jumlah tangan &amp; keyakinan (≥70%) terpenuhi.</p>
+                <p>Rekam burst 10 sampel (keyakinan ≥70%).</p>
                 <button type="button" class="btn btn-ink btn-sm" onclick={startCamera}>
                   <Icon name="camera" size={13} />
                   <span>Aktifkan Kamera</span>

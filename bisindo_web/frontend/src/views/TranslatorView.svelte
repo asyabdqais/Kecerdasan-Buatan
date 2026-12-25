@@ -541,7 +541,7 @@
 <div class="translator-root">
   <PageHeader
     title="Penerjemah Isyarat"
-    subtitle="Terjemahkan gestur BISINDO ke teks & suara secara real-time, atau ubah teks Bahasa Indonesia menjadi animasi isyarat dua arah."
+    subtitle="Arahkan tangan ke kamera atau unggah foto."
     background="dotgrid-static"
     titleEffect="decrypted"
   >
@@ -694,9 +694,7 @@
 
               {#if !hasVisual}
                 <div class="empty-stage">
-                  <span class="hand-note empty-hint">arahkan telapak tangan ke frame</span>
-                  <h2>Arahkan tangan ke kamera</h2>
-                  <p class="empty-steps">1. Kamera / Foto &nbsp;→&nbsp; 2. Tahan {holdSecondsLabel} &nbsp;→&nbsp; 3. Ucapkan suara</p>
+                  <h2>Aktifkan kamera untuk mulai</h2>
                   <div class="empty-btns">
                     <Magnet padding={44} strength={5.5}>
                       <button class="pill-cta" onclick={startWebcam}>
@@ -716,7 +714,7 @@
 
             {#if inputMode === 'simulator'}
               <div class="sim-strip" transition:slide={{ duration: 160 }}>
-                <span class="label-xs">Pilih huruf dari {totalSamples} sampel nyata dataset:</span>
+                <span class="label-xs">Pilih huruf sampel ({totalSamples}):</span>
                 <div class="sim-letters">
                   {#each classes as c}
                     <button class="btn btn-sm mono" onclick={() => runSimulator(c)}>{c}</button>
@@ -928,9 +926,7 @@
                 </button>
               </div>
             {:else}
-              <p class="reading-msg muted">
-                Mulai kamera, unggah foto, klik <strong>Uji Acak</strong>, atau gunakan mode <strong>Teks → Isyarat</strong> untuk komunikasi dua arah.
-              </p>
+              <p class="reading-msg muted">Belum ada pose terdeteksi.</p>
             {/if}
           </div>
         </div>
@@ -938,7 +934,7 @@
         {#if correctionOpen && pred}
           <div class="hitl-popover" transition:slide={{ duration: 150 }}>
             <div class="hitl-head">
-              <span class="label-xs">Pilih huruf sebenarnya (simpan ke Active Learning 128-D):</span>
+              <span class="label-xs">Pilih huruf sebenarnya:</span>
               <button type="button" class="hitl-close" onclick={() => (correctionOpen = false)} aria-label="Tutup">
                 <Icon name="x" size={13} />
               </button>
@@ -1042,7 +1038,7 @@
 
           <div class="word-tray">
             {#if spelledChars.length === 0}
-              <span class="tray-placeholder">Rangkai huruf menjadi kata (mis. BAIK, ADIK, BACA, HADIAH)...</span>
+              <span class="tray-placeholder">Rangkai huruf...</span>
             {:else}
               {#each spelledChars as ch}
                 {#if ch === ' '}
@@ -1057,7 +1053,7 @@
           <div class="suggest-row">
             <span class="label-xs">Saran:</span>
             {#if smartSuggestions.length === 0}
-              <span style="font-size:12px;color:var(--ink-muted);">Tidak ada kata dekat di kamus</span>
+              <span style="font-size:12px;color:var(--ink-muted);">Tidak ada saran.</span>
             {:else}
               {#each smartSuggestions as item}
                 <button
@@ -1177,7 +1173,7 @@
 
         {#if !pred}
           <p style="font-size:13px;color:var(--ink-muted);padding:12px 0;">
-            Jalankan deteksi kamera, unggah foto, atau klik <strong>Uji Acak</strong> untuk memeriksa rincian 4 model dan anatomi jari.
+            Belum ada hasil deteksi.
           </p>
         {:else if inspectorTab === 'consensus'}
           <div class="consensus-grid">
@@ -1458,27 +1454,13 @@
     max-width: 460px;
   }
 
-  .empty-hint {
-    display: inline-block;
-    font-size: 18px;
-    color: var(--ink-muted);
-    margin-bottom: 6px;
-  }
-
   .empty-stage h2 {
     font-family: var(--font-display);
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 700;
     letter-spacing: -0.03em;
     color: #FAFAFA;
-    margin-bottom: 8px;
-  }
-
-  .empty-steps {
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    color: rgba(244, 244, 245, 0.56);
-    margin-bottom: 22px;
+    margin-bottom: 18px;
   }
 
   .empty-btns {

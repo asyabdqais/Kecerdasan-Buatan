@@ -1,4 +1,5 @@
 <script>
+  import { slide } from 'svelte/transition';
   import { app } from '../lib/store.svelte.js';
   import PageHeader from '../components/PageHeader.svelte';
   import ObsidianCard from '../components/ObsidianCard.svelte';
@@ -16,7 +17,7 @@
       group: 'System',
       method: 'GET',
       path: '/api/health',
-      summary: 'Cek status kesiapan AI Engine, waktu boot, total sampel, protokol CV aktif (LOSO / OOF), dan daftar model.',
+      summary: 'Status AI Engine, jumlah sampel, dan protokol CV aktif.',
       tryPath: '/api/health',
       curl: `curl -X GET ${apiOrigin}/api/health`,
       sampleResponse: `{
@@ -35,7 +36,7 @@
       group: 'Analytics',
       method: 'GET',
       path: '/api/bootstrap',
-      summary: 'Mengembalikan paket lengkap dashboard: metadata cv_protocol LOSO/OOF bebas kebocoran data, rincian per_subject (Mean ± Std), confused_pairs dari Confusion Matrix OOF, stability_buckets, PCA 2D, panduan (key_fingers, confused_with, ghost_landmarks), dan kamus VALID_WORDS.',
+      summary: 'Data lengkap evaluasi CV, PCA 2D, panduan, dan kamus.',
       tryPath: '/api/bootstrap',
       curl: `curl -X GET ${apiOrigin}/api/bootstrap`,
       sampleResponse: `{
@@ -63,7 +64,7 @@
       group: 'Demo Simulator',
       method: 'GET',
       path: '/api/test-sample',
-      summary: 'Mengambil 1 sampel nyata dari 554 sampel dataset beserta hasil inferensi lengkap (consensus, top3, margin, ood_detail, xai.fingers, pca_point, dan inference_ms).',
+      summary: 'Ambil 1 sampel acak dataset beserta hasil inferensi lengkap.',
       params: [
         { name: 'label', type: 'string?', desc: 'Filter huruf target A–L (opsional)' },
         { name: 'active_model', type: 'string', desc: 'ENSEMBLE | RF | SVM | KNN (default: ENSEMBLE)' },
@@ -88,7 +89,7 @@
       group: 'Academy',
       method: 'GET',
       path: '/api/guides',
-      summary: 'Mengambil katalog 11 abjad statis BISINDO lengkap dengan key_fingers, confused_with, medoid_features, centroid_features, dan ghost_landmarks ternormalisasi untuk overlay Ghost Pose.',
+      summary: 'Katalog 11 huruf BISINDO lengkap dengan medoid dan Ghost Pose.',
       tryPath: '/api/guides',
       curl: `curl -X GET ${apiOrigin}/api/guides`,
       sampleResponse: `{
@@ -115,7 +116,7 @@
       group: 'Inference',
       method: 'POST',
       path: '/api/predict',
-      summary: 'Inferensi real-time 4 model + Konsensus KNN/SVM/RF + Top-3 Margin & Ambiguity + Visual XAI 5 jari (status warna) + Explainable OOD Diagnostics + Proyeksi PCA 2D + inference_ms.',
+      summary: 'Inferensi real-time 4 model, XAI jari, OOD, dan PCA 2D.',
       params: [
         { name: 'features', type: 'float[128]', desc: 'Vektor 128 fitur landmark tangan ternormalisasi' },
         { name: 'active_model', type: 'string', desc: 'ENSEMBLE | RF | SVM | KNN' },
@@ -169,7 +170,7 @@
       group: 'Inference',
       method: 'POST',
       path: '/api/predict-batch',
-      summary: 'Klasifikasi massal 1–100 sampel sekaligus dengan ringkasan akurasi, konsensus, ambiguitas, dan alasan OOD per sampel.',
+      summary: 'Klasifikasi massal 1–100 sampel sekaligus dengan ringkasan akurasi.',
       params: [
         { name: 'items', type: 'BatchItem[1..100]', desc: 'Daftar { filename, features[128], detected_hands, expected_label }' },
         { name: 'active_model', type: 'string', desc: 'Model utama untuk inferensi massal' },
@@ -196,6 +197,21 @@
 
   let activeToc = $state('ep-health');
   let copiedId = $state('');
+  let epTab = $state({}); // { [epId]: 'curl' | 'response' }
+  let epExpanded = $state({}); // { [epId]: boolean }
+
+  function getEpTab(id) {
+    return epTab[id] || 'curl';
+  }
+
+  function setEpTab(id, tab) {
+    epTab = { ...epTab, [id]: tab };
+    epExpanded = { ...epExpanded, [id]: true };
+  }
+
+  function toggleEpCode(id) {
+    epExpanded = { ...epExpanded, [id]: !epExpanded[id] };
+  }
 
   // Live Try-It Playground state
   let tryPath = $state('/api/test-sample?label=A&active_model=ENSEMBLE');
@@ -266,7 +282,7 @@
 <div>
   <PageHeader
     title="Dokumentasi API"
-    subtitle="Referensi REST FastAPI v2.5 untuk inferensi 128-D BISINDO, konsensus 3 model, Top-3 margin, Ghost Pose centroids, Visual XAI 5 jari, dan diagnostik OOD."
+    subtitle="Referensi endpoint REST API Isyarat."
     background="dotgrid"
     titleEffect="decrypted"
   >
@@ -395,56 +411,66 @@
               </div>
             {/if}
 
-            <div class="code-grid">
-              <div class="code-box">
-                <div class="code-bar">
-                  <span class="mono" style="font-size:11px;color:var(--ink-muted);">cURL</span>
-                  <ClickSpark sparkColor="#10B981" sparkRadius={14}>
+            {@const curTab = getEpTab(ep.id)}
+            {@const isOpen = Boolean(epExpanded[ep.id])}
+            {@const activeSnippet = curTab === 'curl' ? ep.curl : ep.sampleResponse}
+
+            <div class="ep-code-shell">
+              <div class="ep-code-head">
+                <div class="ep-code-tabs" role="tablist" aria-label="Contoh payload">
+                  <button
+                    type="button"
+                    class="ep-tab-btn mono"
+                    class:active={isOpen && curTab === 'curl'}
+                    onclick={() => setEpTab(ep.id, 'curl')}
+                  >
+                    cURL
+                  </button>
+                  <button
+                    type="button"
+                    class="ep-tab-btn mono"
+                    class:active={isOpen && curTab === 'response'}
+                    onclick={() => setEpTab(ep.id, 'response')}
+                  >
+                    Response 200
+                  </button>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:6px;">
+                  {#if isOpen}
+                    <ClickSpark sparkColor="#10B981" sparkRadius={14}>
+                      <button
+                        type="button"
+                        class="copy-btn"
+                        class:copied={copiedId === `${ep.id}-${curTab}`}
+                        onclick={() => copyCode(`${ep.id}-${curTab}`, activeSnippet)}
+                      >
+                        {copiedId === `${ep.id}-${curTab}` ? 'Copied ✓' : 'Copy'}
+                      </button>
+                    </ClickSpark>
+                  {/if}
+                  {#if ep.tryPath}
                     <button
                       type="button"
                       class="copy-btn"
-                      class:copied={copiedId === `${ep.id}-curl`}
-                      onclick={() => copyCode(`${ep.id}-curl`, ep.curl)}
+                      onclick={() => {
+                        loadQuickTry(ep.tryPath);
+                        scrollToEndpoint('try-it');
+                      }}
                     >
-                      {copiedId === `${ep.id}-curl` ? 'Copied ✓' : 'Copy'}
+                      Uji →
                     </button>
-                  </ClickSpark>
+                  {/if}
+                  <button type="button" class="copy-btn" onclick={() => toggleEpCode(ep.id)}>
+                    {isOpen ? 'Tutup −' : 'Contoh +'}
+                  </button>
                 </div>
-                <pre class="code-pre">{ep.curl}</pre>
               </div>
 
-              <div class="code-box">
-                <div class="code-bar">
-                  <span class="mono" style="font-size:11px;color:var(--ink-muted);">Sample 200 OK</span>
-                  <ClickSpark sparkColor="#10B981" sparkRadius={14}>
-                    <button
-                      type="button"
-                      class="copy-btn"
-                      class:copied={copiedId === `${ep.id}-res`}
-                      onclick={() => copyCode(`${ep.id}-res`, ep.sampleResponse)}
-                    >
-                      {copiedId === `${ep.id}-res` ? 'Copied ✓' : 'Copy'}
-                    </button>
-                  </ClickSpark>
-                </div>
-                <pre class="code-pre">{ep.sampleResponse}</pre>
-              </div>
+              {#if isOpen}
+                <pre class="code-pre" transition:slide={{ duration: 150 }}>{activeSnippet}</pre>
+              {/if}
             </div>
-
-            {#if ep.tryPath}
-              <div style="margin-top:14px;display:flex;justify-content:flex-end;">
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  onclick={() => {
-                    loadQuickTry(ep.tryPath);
-                    scrollToEndpoint('try-it');
-                  }}
-                >
-                  <span>Uji di Console →</span>
-                </button>
-              </div>
-            {/if}
           </ObsidianCard>
         </div>
       {/each}
@@ -694,10 +720,46 @@
 
   .param-row:last-child { border-bottom: none; }
 
-  .code-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
+  .ep-code-shell {
+    background: var(--bg-nested);
+    border: 1px solid var(--line-subtle);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .ep-code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .ep-code-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ep-tab-btn {
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+  }
+
+  .ep-tab-btn:hover { color: var(--ink); }
+
+  .ep-tab-btn.active {
+    background: var(--bg-surface);
+    border-color: var(--line);
+    color: var(--ink);
   }
 
   .code-box {
@@ -741,6 +803,7 @@
 
   .code-pre {
     padding: 12px 14px;
+    border-top: 1px solid var(--line-subtle);
     font-family: var(--font-mono);
     font-size: 11.5px;
     line-height: 1.55;
@@ -756,7 +819,6 @@
   @media (max-width: 1020px) {
     .docs-layout { grid-template-columns: 1fr; }
     .docs-toc { position: static; }
-    .code-grid { grid-template-columns: 1fr; }
   }
 
   @media (max-width: 640px) {

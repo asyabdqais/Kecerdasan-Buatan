@@ -220,7 +220,7 @@
       <div class="speed-center">
         <h2 class="speed-title">Tebak Kilat 30 Detik</h2>
         <p class="speed-desc">
-          Amati kerangka 128-D tangan BISINDO yang muncul lalu pilih 1 dari 4 huruf secepat mungkin. Bangun streak beruntun hingga <strong>×4 Combo</strong> — gunakan klik atau tombol keyboard <code>1–4</code>.
+          Tebak huruf dari kerangka tangan secepatnya. Klik atau tekan <code>1–4</code>.
         </p>
         <Magnet padding={36} strength={5.5}>
           <button type="button" class="btn btn-ink" onclick={startGame}>

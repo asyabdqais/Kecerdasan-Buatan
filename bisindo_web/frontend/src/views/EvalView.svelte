@@ -1,24 +1,34 @@
 <script>
+  import { slide } from 'svelte/transition';
   import { app } from '../lib/store.svelte.js';
   import PageHeader from '../components/PageHeader.svelte';
   import ObsidianCard from '../components/ObsidianCard.svelte';
-  import GlareHover from '../components/GlareHover.svelte';
   import CountUp from '../components/CountUp.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
   import { reveal } from '../lib/reveal.js';
 
   const ORDER = ['ENSEMBLE', 'RF', 'SVM', 'KNN'];
   const PIPELINE = [
-    { idx: '01', title: 'Akuisisi Citra', desc: 'Webcam WebGL 60 FPS, unggah foto statis, atau uji massal.' },
-    { idx: '02', title: 'MediaPipe Hands', desc: 'Ekstraksi 21 sendi tangan 3D (x, y, z) hingga 2 tangan.' },
-    { idx: '03', title: 'Normalisasi 128-D', desc: 'Translasi wrist-0, skala XY, urut kiri-kanan, +(dx, dy).' },
-    { idx: '04', title: '4-Model + OOD', desc: 'KNN, SVM, RF, Meta-Ensemble & Explainable OOD Guard.' },
-    { idx: '05', title: 'Leak-Free CV', desc: 'LOSO / Stratified OOF CV bebas kebocoran scaler, PCA & OOD.' },
-    { idx: '06', title: 'Studio & XAI', desc: 'Ghost Pose, pewarnaan sendi XAI, Live PCA Radar & HITL.' },
+    { idx: '01', title: 'Kamera WebGL', desc: 'Webcam 60 FPS & foto' },
+    { idx: '02', title: '21 Sendi MediaPipe', desc: 'Ekstraksi 1–2 tangan' },
+    { idx: '03', title: 'Vektor 128-D', desc: 'Normalisasi wrist & skala' },
+    { idx: '04', title: '4-Model + OOD', desc: 'Ensemble & OOD Guard' },
+    { idx: '05', title: 'Leak-Free CV', desc: 'Scaler & PCA per fold' },
+    { idx: '06', title: 'XAI & PCA', desc: 'Ghost Pose & peta 2D' },
   ];
+
+  const CONCISE_RISKS = {
+    'R-01': 'Pose acak memicu salah tebak; disaring Isolation Forest & batas jarak P95/P98.',
+    'R-02': 'Sampel 2 tangan lebih sedikit; dipantau lewat Macro F1 OOF & bucket stabilitas.',
+    'R-03': 'Tangan terhalang menghasilkan vektor nol; dijaga validasi jumlah tangan & tahan commit.',
+    'R-04': 'Huruf dinamis (J, Z) belum didukung frame statis; difokuskan pada 11 huruf A–L.',
+    'R-05': 'Variasi tangan responden baru; dimitigasi normalisasi skala & perekam LOSO subject_id.',
+    'R-06': 'Cahaya redup mengganggu deteksi; ekstraksi 100% di browser dengan pre-check cahaya.',
+  };
 
   let cmModel = $state('ENSEMBLE');
   let inspected = $state(null);
+  let risksOpen = $state(false);
 
   const ev = $derived(app.bootstrap?.evaluation || null);
   const cvProto = $derived(ev?.cv_protocol || app.bootstrap?.cv_protocol || null);
@@ -81,36 +91,35 @@
 <div>
   <PageHeader
     title="Evaluasi & Arsitektur"
-    subtitle="Benchmark Out-of-Fold 4 algoritma bebas data leakage (scaler, PCA, dan OOD Guard dilatih ketat per fold), rincian per subjek/fold, dan matriks kebingungan 11×11."
+    subtitle={`Benchmark 4 model bebas kebocoran data (${ev?.dataset?.total_samples || 554} sampel).`}
     background="particles"
     titleEffect="split"
   >
     {#snippet actions()}
       {#if cvProto}
         <span class="tag {cvProto.loso_active ? 'tag-ok' : 'tag-accent'}">
-          {cvProto.loso_active ? `LOSO Aktif (${cvProto.n_subjects} Subjek)` : `LOSO-Ready · ${cvProto.n_folds}-Fold OOF`}
+          {cvProto.loso_active ? `LOSO (${cvProto.n_subjects} Subjek)` : `${cvProto.n_folds}-Fold OOF`}
         </span>
       {/if}
     {/snippet}
   </PageHeader>
 
   {#if ev && models}
-    <!-- Active CV Protocol Transparency Banner + LOSO Recorder Trigger -->
+    <!-- Single Compact CV Info Strip -->
     {#if cvProto}
       <section class="rail-band" style="padding-bottom:14px;">
-        <div class="proto-banner" class:loso={cvProto.loso_active}>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1;min-width:260px;">
-            <StatusBadge tone={cvProto.loso_active ? 'ok' : 'accent'} pulse={cvProto.loso_active}>
-              {cvProto.protocol}
-            </StatusBadge>
-            <span class="proto-note">{cvProto.note}</span>
-          </div>
+        <div class="proto-strip" class:loso={cvProto.loso_active}>
+          <span class="proto-strip-text">
+            {cvProto.loso_active
+              ? `Mode LOSO Aktif · ${cvProto.n_subjects} Subjek Unik`
+              : `Mode ${cvProto.n_folds}-Fold OOF · Tambah subject_id untuk LOSO`}
+          </span>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <span class="mono proto-meta">
               OOF {cvProto.oof_correct}/{cvProto.oof_total} · OOD Valid {cvProto.ood_in_dist_rate.toFixed(2)}%
             </span>
             <button type="button" class="btn btn-ink btn-sm" onclick={() => app.openDatasetRecorder()}>
-              <span>Rekam Sampel Dataset (LOSO)</span>
+              <span>Rekam Sampel</span>
             </button>
           </div>
         </div>
@@ -171,17 +180,10 @@
       <section class="rail-band" use:reveal={{ delay: 40 }}>
         <ObsidianCard mode="static" padding="24px">
           <div class="loso-head">
-            <div>
-              <div class="pane-title" style="margin-bottom:4px;">
-                {cvProto?.loso_active
-                  ? `Rincian LOSO Per Subjek (${cvProto.n_subjects} Subjek Unik)`
-                  : `Rincian Cross-Validation Per Fold (${cvProto?.n_folds || perSubject.length}-Fold Stratified OOF)`}
-              </div>
-              <p style="font-size:12.5px;color:var(--ink-secondary);">
-                {cvProto?.loso_active
-                  ? 'Setiap baris menunjukkan akurasi Meta-Ensemble saat satu subjek diuji penuh tanpa pernah terlihat saat pelatihan.'
-                  : 'Setiap fold melatih ulang StandardScaler, 4 model, PCA 2D, dan IsolationForest hanya pada data latih. Tambahkan kolom subject_id ke landmarks.csv untuk mengaktifkan LOSO per responden.'}
-              </p>
+            <div class="pane-title" style="margin:0;">
+              {cvProto?.loso_active
+                ? `Rincian LOSO (${cvProto.n_subjects} Subjek)`
+                : `Rincian Cross-Validation (${cvProto?.n_folds || perSubject.length}-Fold OOF)`}
             </div>
 
             <div class="summary-pills">
@@ -257,17 +259,15 @@
       </section>
     {/if}
 
-    <!-- 6-Step Pipeline -->
+    <!-- Compact 6-Step Horizontal Pipeline Strip -->
     <section class="rail-band">
-      <div class="band-head">Alur Pipeline End-to-End</div>
+      <div class="band-head">Alur Pipeline</div>
       <div class="arch-strip">
-        {#each PIPELINE as step, i}
-          <div use:reveal={{ delay: i * 50 }}>
-            <GlareHover padding="18px 16px">
-              <span class="arch-idx">{step.idx}</span>
-              <div class="arch-title">{step.title}</div>
-              <div class="arch-desc">{step.desc}</div>
-            </GlareHover>
+        {#each PIPELINE as step}
+          <div class="arch-step">
+            <span class="arch-idx">{step.idx}</span>
+            <div class="arch-title">{step.title}</div>
+            <div class="arch-desc">{step.desc}</div>
           </div>
         {/each}
       </div>
@@ -352,9 +352,6 @@
               </div>
             {/each}
           </div>
-          <div class="callout" style="margin-top:18px;">
-            Seluruh {ev.dataset.total_samples} sampel dievaluasi secara Out-of-Fold tanpa kebocoran data, lalu model produksi akhir dilatih pada 100% dataset untuk inferensi kamera langsung.
-          </div>
         </ObsidianCard>
       </div>
     </section>
@@ -387,7 +384,7 @@
         <div class="cm-split">
           <div>
             <div style="font-size:12px;color:var(--ink-muted);margin-bottom:10px;">
-              Baris = Label Asli · Kolom = Prediksi OOF · Arahkan kursor atau klik sel untuk memeriksa rincian
+              Baris = Asli · Kolom = Prediksi
             </div>
             <div class="cm-grid">
               <div class="cm-hdr">A\P</div>
@@ -414,7 +411,7 @@
 
             <div class="cm-inspector">
               {#if !inspected}
-                <span>Klik atau arahkan kursor ke sel matriks untuk memeriksa ketepatan maupun pasangan huruf yang tertukar.</span>
+                <span>Pilih sel matriks untuk rincian.</span>
               {:else if inspected.r === inspected.c}
                 <span>
                   <strong>Huruf {inspected.trueLbl}:</strong> {inspected.val} dari {inspected.rowSum} sampel OOF ditebak tepat ({Math.round((inspected.val / inspected.rowSum) * 100)}%).
@@ -482,23 +479,33 @@
       </ObsidianCard>
     </section>
 
-    <!-- Risks Grid -->
+    <!-- Collapsible Risk & System Limitations Accordion (Closed by Default) -->
     <section class="rail-band">
-      <div class="band-head">Analisis Risiko &amp; Mitigasi Sistem</div>
-      <div class="risk-grid">
-        {#each ev.risks as r, i}
-          <div use:reveal={{ delay: (i % 4) * 60 }}>
-            <GlareHover glareColor={r.severity === 'Tinggi' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.14)'} padding="20px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <span class="mono" style="font-size:11px;font-weight:600;color:var(--accent-text);">{r.id}</span>
-                <span class="tag {r.severity === 'Tinggi' ? 'tag-err' : 'tag-warn'}">{r.severity}</span>
+      <div class="risk-accordion">
+        <button
+          type="button"
+          class="risk-acc-toggle"
+          onclick={() => (risksOpen = !risksOpen)}
+          aria-expanded={risksOpen}
+        >
+          <span class="risk-acc-title">Catatan Risiko &amp; Batasan Sistem ({ev.risks.length})</span>
+          <span class="mono risk-acc-state">{risksOpen ? 'Sembunyikan −' : 'Tampilkan +'}</span>
+        </button>
+
+        {#if risksOpen}
+          <div class="risk-acc-body" transition:slide={{ duration: 180 }}>
+            {#each ev.risks as r}
+              <div class="risk-row">
+                <div class="risk-row-head">
+                  <span class="mono risk-id">{r.id}</span>
+                  <strong class="risk-name">{r.title}</strong>
+                  <span class="tag {r.severity === 'Tinggi' ? 'tag-err' : 'tag-warn'}">{r.severity}</span>
+                </div>
+                <p class="risk-line">{CONCISE_RISKS[r.id] || r.mitigation}</p>
               </div>
-              <div style="font-family:var(--font-display);font-weight:700;font-size:14.5px;letter-spacing:-0.015em;margin-bottom:8px;">{r.title}</div>
-              <div style="font-size:12px;color:var(--ink-muted);margin-bottom:8px;"><strong>Dampak:</strong> {r.impact}</div>
-              <div style="font-size:12px;color:var(--ink-secondary);line-height:1.5;"><strong>Mitigasi:</strong> {r.mitigation}</div>
-            </GlareHover>
+            {/each}
           </div>
-        {/each}
+        {/if}
       </div>
     </section>
   {/if}
@@ -519,11 +526,11 @@
 </div>
 
 <style>
-  .proto-banner {
-    padding: 13px 18px;
+  .proto-strip {
+    padding: 11px 16px;
     border-radius: 12px;
     background: var(--bg-surface);
-    border: 1px solid var(--accent-border);
+    border: 1px solid var(--line);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -531,14 +538,14 @@
     gap: 12px;
   }
 
-  .proto-banner.loso {
+  .proto-strip.loso {
     border-color: var(--ok-border);
   }
 
-  .proto-note {
-    font-size: 12.5px;
+  .proto-strip-text {
+    font-size: 13px;
+    font-weight: 500;
     color: var(--ink-secondary);
-    line-height: 1.45;
   }
 
   .proto-meta {
@@ -595,29 +602,36 @@
 
   .arch-strip {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .arch-step {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--line);
   }
 
   .arch-idx {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 10.5px;
     color: var(--accent-text);
   }
 
   .arch-title {
     font-family: var(--font-display);
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: -0.015em;
-    margin: 8px 0 4px 0;
+    margin: 4px 0 2px 0;
     color: var(--ink);
   }
 
   .arch-desc {
-    font-size: 12px;
+    font-size: 11.5px;
     color: var(--ink-muted);
-    line-height: 1.5;
+    line-height: 1.4;
   }
 
   .eval-split {
@@ -732,10 +746,87 @@
     gap: 10px;
   }
 
-  .risk-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
+  .risk-accordion {
+    background: var(--bg-surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+
+  .risk-acc-toggle {
+    width: 100%;
+    padding: 15px 20px;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--t-fast) var(--ease);
+  }
+
+  .risk-acc-toggle:hover {
+    background: var(--ghost-hover);
+  }
+
+  .risk-acc-title {
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  .risk-acc-state {
+    font-size: 12px;
+    color: var(--ink-muted);
+    flex-shrink: 0;
+  }
+
+  .risk-acc-body {
+    border-top: 1px solid var(--line-subtle);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .risk-row {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .risk-row:last-child {
+    border-bottom: none;
+  }
+
+  .risk-row-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .risk-id {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-text);
+  }
+
+  .risk-name {
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .risk-line {
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+    line-height: 1.45;
   }
 
   .colophon {
@@ -767,13 +858,11 @@
 
   @media (max-width: 1080px) {
     .eval-split, .cm-split, .subject-grid { grid-template-columns: 1fr; }
-    .arch-strip { grid-template-columns: repeat(3, 1fr); }
-    .risk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .arch-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 
   @media (max-width: 720px) {
     .colophon { padding-left: 16px; padding-right: 16px; }
-    .arch-strip { grid-template-columns: repeat(2, 1fr); }
-    .risk-grid { grid-template-columns: 1fr; }
+    .arch-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

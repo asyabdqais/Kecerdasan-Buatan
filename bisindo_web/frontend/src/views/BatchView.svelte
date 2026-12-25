@@ -118,7 +118,7 @@
 <div>
   <PageHeader
     title="Uji Massal Pengajar"
-    subtitle="Nilai puluhan foto latihan siswa sekaligus, saring hasil yang meleset secara otomatis, dan unduh laporan CSV."
+    subtitle="Evaluasi banyak foto sekaligus dan ekspor CSV."
     background="dotgrid"
     titleEffect="decrypted"
   >
@@ -159,11 +159,10 @@
         ondrop={(e) => { e.preventDefault(); dragging = false; runFiles(e.dataTransfer.files); }}
       >
         <div class="dz-icon"><Icon name="upload" size={20} /></div>
-        <div class="dz-title">Seret &amp; lepas foto latihan BISINDO atau klik untuk memilih</div>
+        <div class="dz-title">Tarik foto ke sini atau klik</div>
         <div class="dz-sub">
-          Beri awalan huruf pada nama berkas (mis. <code>A_budi.jpg</code>, <code>C_siti.png</code>) agar akurasi dinilai otomatis.
+          Format nama: <code>A_nama.jpg</code> · maks. 100 foto
         </div>
-        <span class="hand-note dz-hint">mendukung hingga 100 foto sekaligus</span>
       </div>
     </div>
   </section>
@@ -234,14 +233,7 @@
             {#if filteredRows.length === 0}
               <tr>
                 <td colspan="8" class="batch-empty-cell">
-                  {#if rows.length === 0}
-                    <div class="batch-empty-wrap">
-                      <span class="batch-empty-main">Belum ada batch foto yang dievaluasi. Unggah foto latihan siswa pada area dropzone di atas.</span>
-                      <span class="batch-empty-hint">Atau klik <strong>Simulasikan 12 Sampel</strong> di kanan atas untuk menguji langsung dengan data nyata.</span>
-                    </div>
-                  {:else}
-                    Tidak ada sampel pada filter ini.
-                  {/if}
+                  {rows.length === 0 ? 'Belum ada berkas.' : 'Tidak ada sampel pada filter ini.'}
                 </td>
               </tr>
             {:else}
@@ -352,13 +344,6 @@
     margin: 0 auto;
   }
 
-  .dz-hint {
-    display: inline-block;
-    margin-top: 8px;
-    font-size: 16px;
-    color: var(--ink-muted);
-  }
-
   .table-band {
     padding-bottom: 36px;
   }
@@ -379,23 +364,8 @@
 
   .batch-empty-cell {
     text-align: center;
-    padding: 36px 24px !important;
-  }
-
-  .batch-empty-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .batch-empty-main {
+    padding: 32px 24px !important;
     font-size: 13px;
-    color: var(--ink-secondary);
-  }
-
-  .batch-empty-hint {
-    font-size: 12px;
     color: var(--ink-muted);
   }
 

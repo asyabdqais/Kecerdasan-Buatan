@@ -90,29 +90,29 @@
   const PILLARS = [
     {
       num: '01',
-      title: 'Penerjemah Suara Real-Time',
-      desc: 'Tunjukkan huruf isyarat ke kamera atau unggah foto, rangkai otomatis menjadi kata, lalu putar ucapan Bahasa Indonesia.',
+      title: 'Penerjemah',
+      desc: 'Baca isyarat lewat kamera, rangkai kata, lalu ucapkan.',
       cta: 'Buka Penerjemah',
       action: () => app.navigate('studio'),
     },
     {
       num: '02',
-      title: 'Latihan & Kuis Kamera',
-      desc: 'Ikuti panduan kerangka ideal dengan koreksi posisi per jari (XAI), lalu uji hafalan lewat kuis 5 soal tanpa contekan.',
+      title: 'Belajar & Kuis',
+      desc: 'Latih posisi jari dengan Ghost Pose dan kuis cepat.',
       cta: 'Mulai Kuis 5 Soal',
       action: () => app.navigate('academy', { mode: 'quiz', autoStartQuiz: true }),
     },
     {
       num: '03',
-      title: 'Uji Massal Pengajar',
-      desc: 'Unggah puluhan foto latihan siswa sekaligus, saring hasil yang meleset secara otomatis, lalu ekspor laporan CSV.',
+      title: 'Uji Massal',
+      desc: 'Evaluasi banyak foto sekaligus dan unduh laporan CSV.',
       cta: 'Buka Uji Massal',
       action: () => app.navigate('batch'),
     },
     {
       num: '04',
-      title: 'Transparansi AI & PCA 2D',
-      desc: 'Jelajahi sebaran 554 pose tangan di peta 2D interaktif serta bandingkan kinerja KNN, SVM, Random Forest & Ensemble.',
+      title: 'Evaluasi & PCA',
+      desc: 'Pantau klaster 2D dan performa 4 model AI.',
       cta: 'Lihat Evaluasi',
       action: () => app.navigate('evaluation'),
     },
@@ -373,8 +373,7 @@
 
           <!-- Subtitle -->
           <p class="hero-lead enter-subtitle">
-            Sistem klasifikasi &amp; pelatihan bahasa isyarat real-time berbasis 128-dimensi
-            landmark tangan. Terjemahkan ke suara, koreksi tiap jari dengan XAI, dan uji hafalan secara interaktif.
+            Terjemahkan isyarat BISINDO real-time dengan koreksi jari XAI.
           </p>
 
           <!-- Animated Prism Gradient Command Bar -->
@@ -610,12 +609,8 @@
     <div class="specimen-shell ds-card">
       <div class="specimen-head">
         <div>
-          <span class="label-xs">Katalog Geometri 128-D</span>
-          <h2 class="specimen-title">Kenali 11 abjad statis BISINDO sebelum mulai berlatih.</h2>
-          <p class="specimen-sub">
-            Pilih huruf di bawah untuk meninjau medoid pose ideal dari {totalSamples || '—'} sampel nyata
-            {#if ev}(akurasi OOF Meta-Ensemble {ensembleAcc}% · {cvBadge}){/if}.
-          </p>
+          <span class="label-xs">Katalog Geometri</span>
+          <h2 class="specimen-title">11 Abjad Statis BISINDO</h2>
         </div>
 
         <div class="letter-strip" role="tablist" aria-label="Pilih huruf BISINDO">
@@ -696,14 +691,14 @@
                 class="btn btn-ink"
                 onclick={() => app.navigate('academy', { mode: 'practice', letter: activeGuide.label })}
               >
-                <span>Latih Huruf {activeGuide.label} dengan Kamera</span>
+                <span>Latih Huruf {activeGuide.label}</span>
                 <Icon name="arrow-right" size={13} />
               </button>
               <button
                 class="btn"
                 onclick={() => app.navigate('studio', { action: 'text2sign' })}
               >
-                <span>Putar di Teks → Isyarat</span>
+                <span>Teks → Isyarat</span>
               </button>
             </div>
           </div>
@@ -1685,13 +1680,6 @@
     line-height: 1.1;
     letter-spacing: -0.035em;
     color: var(--ink);
-  }
-
-  .specimen-sub {
-    margin: 8px auto 0 auto;
-    max-width: 540px;
-    font-size: 14px;
-    color: var(--ink-secondary);
   }
 
   .letter-strip {

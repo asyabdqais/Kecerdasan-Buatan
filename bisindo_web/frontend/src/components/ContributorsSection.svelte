@@ -107,9 +107,7 @@
   {#if showHeader}
     <div class="contrib-head">
       <h2 class="contrib-title">Di balik Isyarat BISINDO AI</h2>
-      <p class="contrib-sub">
-        Lima kontributor yang merancang model 128-D, antarmuka Obsidian, integrasi API, hingga infrastruktur produksi.
-      </p>
+      <p class="contrib-sub">Tim pengembang Isyarat BISINDO AI.</p>
     </div>
   {/if}
 

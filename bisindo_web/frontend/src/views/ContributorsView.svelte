@@ -8,12 +8,12 @@
 <div class="contrib-page">
   <PageHeader
     title="Tim & Kontributor"
-    subtitle="Lima kontributor yang merancang arsitektur 128-D, antarmuka Obsidian, integrasi FastAPI real-time, hingga deployment produksi."
+    subtitle="Tim pengembang Isyarat BISINDO AI."
     background="waves"
     titleEffect="split"
   >
     {#snippet actions()}
-      <span class="mono" style="font-size:12px;color:var(--ink-muted);">5 Kontributor · Rel Geser Interaktif</span>
+      <span class="mono" style="font-size:12px;color:var(--ink-muted);">5 Kontributor</span>
     {/snippet}
   </PageHeader>
 

@@ -480,7 +480,7 @@
 <div>
   <PageHeader
     title="Belajar & Kuis BISINDO"
-    subtitle={`Latih ketepatan posisi tiap jari dengan Ghost Pose + pewarnaan XAI real-time, bedah pasangan huruf rawan tertukar, atau uji hafalan lewat kuis — ${app.mastered.length}/${classes.length || 11} huruf dikuasai.`}
+    subtitle="Latih posisi jari dan uji hafalan huruf A–L."
     background="particles"
     titleEffect="split"
   >
@@ -509,7 +509,7 @@
           <SplitText text="Uji ingatan BISINDO tanpa contekan." splitBy="words" delay={55} />
         </h2>
         <p class="ready-desc">
-          Pilih kuis 5 huruf acak atau eja kata Bahasa Indonesia dari kamus BISINDO. Tahan tiap gestur di kamera selama 0.9s — pewarnaan jari XAI dan Ghost Pose siap membantu bila butuh petunjuk.
+          Pilih 5 huruf acak atau eja kata tanpa contekan.
         </p>
 
         <div class="quiz-mode-picker">
@@ -552,11 +552,11 @@
         <div class="summary-score tabular">{quizScore} / {quizQuestions.length} <span class="summary-pct">({pct}%)</span></div>
         <p class="summary-verdict">
           {#if quizScore === quizQuestions.length}
-            Sempurna! Semua {quizQuestions.length} huruf berhasil diperagakan dengan tepat.
+            Semua {quizQuestions.length} huruf berhasil diperagakan dengan tepat.
           {:else if quizScore >= Math.ceil(quizQuestions.length * 0.6)}
-            Hasil bagus. Klik huruf yang masih meleset di bawah untuk melatihnya dengan Ghost Pose + XAI.
+            Klik huruf yang meleset untuk latihan ulang.
           {:else}
-            Terus berlatih dengan panduan Ghost Pose dan pewarnaan jari XAI.
+            Ulangi latihan dengan Ghost Pose dan XAI.
           {/if}
         </p>
 
@@ -594,7 +594,7 @@
         <ObsidianCard mode="static" padding="14px 20px">
           <div class="pairs-bar-inner">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span class="label-xs">Pasangan Teratas dari Confusion Matrix OOF:</span>
+              <span class="label-xs">Pasangan Rawan Tertukar:</span>
               <div class="pair-pills">
                 {#each confusedPairs as p, idx}
                   <button
@@ -605,14 +605,14 @@
                   >
                     <span>{p.label}</span>
                     {#if p.errors > 0}
-                      <small>{p.errors}× tertukar</small>
+                      <small>{p.errors}×</small>
                     {/if}
                   </button>
                 {/each}
               </div>
             </div>
             <span class="mono" style="font-size:11px;color:var(--ink-muted);">
-              Otomatis bergantian setelah lulus 0.9s
+              Auto-ganti 0.9s
             </span>
           </div>
         </ObsidianCard>
@@ -776,7 +776,7 @@
                 </span>
                 <div class="prompt-glyph">{selectedLetter}</div>
                 <p class="prompt-sub">
-                  Gunakan <strong>{activeGuide?.hands || 1} tangan</strong>. Tunjukkan gestur huruf <strong>{selectedLetter}</strong> ke kamera selama 0.9s, atau unggah foto.
+                  Gunakan <strong>{activeGuide?.hands || 1} tangan</strong>, lalu tahan 0.9s.
                 </p>
                 <button
                   class="btn btn-sm"
@@ -870,7 +870,6 @@
           {#if !cameraActive && !hasPreviewPhoto}
             <div class="cam-empty">
               <h3>Uji langsung dengan kamera</h3>
-              <p>Ikuti panduan Ghost Pose dan pewarnaan jari XAI, lalu tahan gestur tepat 0.9s agar dinilai lulus.</p>
               <button class="pill-cta" onclick={startCamera}>
                 <span class="pill-cta-badge"><Icon name="camera" size={12} /></span>
                 <span>Aktifkan Kamera Latihan</span>
@@ -947,10 +946,6 @@
               </div>
             {/each}
           </div>
-        {:else}
-          <p style="font-size:13px;color:var(--ink-muted);">
-            Aktifkan kamera latihan dengan Ghost Pose + Overlay XAI untuk melihat rantai jari berubah hijau secara langsung saat gestur tepat.
-          </p>
         {/if}
       </ObsidianCard>
     </section>
@@ -960,9 +955,9 @@
   {#if mode === 'practice'}
     <section class="catalog rail-band">
       <div class="catalog-head">
-        <span class="pane-title">Kamus Medoid 11 Abjad Statis (A–L)</span>
+        <span class="pane-title">Kamus 11 Abjad</span>
         <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">
-          {app.mastered.length}/{classes.length || 11} dikuasai · Klik huruf untuk berlatih
+          {app.mastered.length}/{classes.length || 11} dikuasai
         </span>
       </div>
       <div class="catalog-grid">
@@ -1427,17 +1422,11 @@
 
   .cam-empty h3 {
     font-family: var(--font-display);
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 700;
     letter-spacing: -0.025em;
     color: #FAFAFA;
-    margin-bottom: 6px;
-  }
-
-  .cam-empty p {
-    font-size: 12.5px;
-    color: rgba(244, 244, 245, 0.62);
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
 
   .live-bar {
