@@ -1,0 +1,867 @@
+{
+  "per_class_stats": [
+    {
+      "label": "A",
+      "hands": 2,
+      "count": 45,
+      "intra_l1_mean": 31.2,
+      "intra_l1_std": 21.72,
+      "dx_mean": 1.121,
+      "dx_std": 0.248,
+      "dy_mean": 0.081,
+      "dy_std": 0.178,
+      "nearest_rival": "D",
+      "nearest_rival_l1": 40.42
+    },
+    {
+      "label": "B",
+      "hands": 2,
+      "count": 30,
+      "intra_l1_mean": 74.08,
+      "intra_l1_std": 19.86,
+      "dx_mean": 1.153,
+      "dx_std": 0.22,
+      "dy_mean": 0.487,
+      "dy_std": 0.563,
+      "nearest_rival": "F",
+      "nearest_rival_l1": 34.57
+    },
+    {
+      "label": "C",
+      "hands": 1,
+      "count": 95,
+      "intra_l1_mean": 38.69,
+      "intra_l1_std": 23.3,
+      "dx_mean": 0.0,
+      "dx_std": 0.0,
+      "dy_mean": 0.0,
+      "dy_std": 0.0,
+      "nearest_rival": "E",
+      "nearest_rival_l1": 38.13
+    },
+    {
+      "label": "D",
+      "hands": 2,
+      "count": 36,
+      "intra_l1_mean": 72.02,
+      "intra_l1_std": 40.33,
+      "dx_mean": 0.95,
+      "dx_std": 0.317,
+      "dy_mean": 0.252,
+      "dy_std": 0.372,
+      "nearest_rival": "A",
+      "nearest_rival_l1": 40.42
+    },
+    {
+      "label": "E",
+      "hands": 1,
+      "count": 59,
+      "intra_l1_mean": 19.84,
+      "intra_l1_std": 16.58,
+      "dx_mean": 0.0,
+      "dx_std": 0.0,
+      "dy_mean": 0.0,
+      "dy_std": 0.0,
+      "nearest_rival": "C",
+      "nearest_rival_l1": 38.13
+    },
+    {
+      "label": "F",
+      "hands": 2,
+      "count": 27,
+      "intra_l1_mean": 69.73,
+      "intra_l1_std": 24.38,
+      "dx_mean": 0.792,
+      "dx_std": 0.281,
+      "dy_mean": 0.877,
+      "dy_std": 0.352,
+      "nearest_rival": "B",
+      "nearest_rival_l1": 34.57
+    },
+    {
+      "label": "G",
+      "hands": 2,
+      "count": 22,
+      "intra_l1_mean": 80.07,
+      "intra_l1_std": 24.35,
+      "dx_mean": 1.057,
+      "dx_std": 0.195,
+      "dy_mean": 0.326,
+      "dy_std": 0.626,
+      "nearest_rival": "B",
+      "nearest_rival_l1": 103.62
+    },
+    {
+      "label": "H",
+      "hands": 2,
+      "count": 36,
+      "intra_l1_mean": 71.17,
+      "intra_l1_std": 30.17,
+      "dx_mean": 1.257,
+      "dx_std": 0.308,
+      "dy_mean": 0.259,
+      "dy_std": 0.175,
+      "nearest_rival": "B",
+      "nearest_rival_l1": 67.14
+    },
+    {
+      "label": "I",
+      "hands": 1,
+      "count": 77,
+      "intra_l1_mean": 41.31,
+      "intra_l1_std": 16.88,
+      "dx_mean": 0.0,
+      "dx_std": 0.0,
+      "dy_mean": 0.0,
+      "dy_std": 0.0,
+      "nearest_rival": "L",
+      "nearest_rival_l1": 41.04
+    },
+    {
+      "label": "K",
+      "hands": 2,
+      "count": 31,
+      "intra_l1_mean": 100.79,
+      "intra_l1_std": 51.75,
+      "dx_mean": 0.872,
+      "dx_std": 0.39,
+      "dy_mean": 1.002,
+      "dy_std": 1.089,
+      "nearest_rival": "B",
+      "nearest_rival_l1": 95.52
+    },
+    {
+      "label": "L",
+      "hands": 1,
+      "count": 96,
+      "intra_l1_mean": 23.33,
+      "intra_l1_std": 16.39,
+      "dx_mean": 0.0,
+      "dx_std": 0.0,
+      "dy_mean": 0.0,
+      "dy_std": 0.0,
+      "nearest_rival": "I",
+      "nearest_rival_l1": 41.04
+    }
+  ],
+  "centroid_l1_matrix": [
+    [
+      0.0,
+      69.7,
+      109.9,
+      40.4,
+      129.6,
+      68.4,
+      147.1,
+      99.6,
+      120.1,
+      101.7,
+      124.4
+    ],
+    [
+      69.7,
+      0.0,
+      108.9,
+      51.5,
+      107.4,
+      34.6,
+      103.6,
+      67.1,
+      141.2,
+      95.5,
+      147.3
+    ],
+    [
+      109.9,
+      108.9,
+      0.0,
+      110.3,
+      38.1,
+      121.4,
+      148.5,
+      144.5,
+      42.7,
+      140.0,
+      56.3
+    ],
+    [
+      40.4,
+      51.5,
+      110.3,
+      0.0,
+      134.3,
+      47.4,
+      134.9,
+      76.1,
+      128.7,
+      111.1,
+      139.6
+    ],
+    [
+      129.6,
+      107.4,
+      38.1,
+      134.3,
+      0.0,
+      118.9,
+      134.7,
+      144.4,
+      65.3,
+      126.2,
+      66.9
+    ],
+    [
+      68.4,
+      34.6,
+      121.4,
+      47.4,
+      118.9,
+      0.0,
+      112.9,
+      80.7,
+      150.4,
+      115.1,
+      155.2
+    ],
+    [
+      147.1,
+      103.6,
+      148.5,
+      134.9,
+      134.7,
+      112.9,
+      0.0,
+      133.5,
+      176.5,
+      157.4,
+      182.3
+    ],
+    [
+      99.6,
+      67.1,
+      144.5,
+      76.1,
+      144.4,
+      80.7,
+      133.5,
+      0.0,
+      152.4,
+      118.8,
+      146.9
+    ],
+    [
+      120.1,
+      141.2,
+      42.7,
+      128.7,
+      65.3,
+      150.4,
+      176.5,
+      152.4,
+      0.0,
+      140.6,
+      41.0
+    ],
+    [
+      101.7,
+      95.5,
+      140.0,
+      111.1,
+      126.2,
+      115.1,
+      157.4,
+      118.8,
+      140.6,
+      0.0,
+      139.8
+    ],
+    [
+      124.4,
+      147.3,
+      56.3,
+      139.6,
+      66.9,
+      155.2,
+      182.3,
+      146.9,
+      41.0,
+      139.8,
+      0.0
+    ]
+  ],
+  "pca_scree": [
+    {
+      "pc": "PC1",
+      "variance_pct": 32.72,
+      "cumulative_pct": 32.72
+    },
+    {
+      "pc": "PC2",
+      "variance_pct": 14.91,
+      "cumulative_pct": 47.63
+    },
+    {
+      "pc": "PC3",
+      "variance_pct": 13.28,
+      "cumulative_pct": 60.92
+    },
+    {
+      "pc": "PC4",
+      "variance_pct": 9.31,
+      "cumulative_pct": 70.22
+    },
+    {
+      "pc": "PC5",
+      "variance_pct": 7.21,
+      "cumulative_pct": 77.43
+    },
+    {
+      "pc": "PC6",
+      "variance_pct": 5.64,
+      "cumulative_pct": 83.08
+    },
+    {
+      "pc": "PC7",
+      "variance_pct": 3.89,
+      "cumulative_pct": 86.97
+    },
+    {
+      "pc": "PC8",
+      "variance_pct": 2.55,
+      "cumulative_pct": 89.52
+    },
+    {
+      "pc": "PC9",
+      "variance_pct": 2.1,
+      "cumulative_pct": 91.62
+    },
+    {
+      "pc": "PC10",
+      "variance_pct": 1.73,
+      "cumulative_pct": 93.36
+    },
+    {
+      "pc": "PC11",
+      "variance_pct": 1.22,
+      "cumulative_pct": 94.57
+    },
+    {
+      "pc": "PC12",
+      "variance_pct": 0.8,
+      "cumulative_pct": 95.37
+    },
+    {
+      "pc": "PC13",
+      "variance_pct": 0.68,
+      "cumulative_pct": 96.06
+    },
+    {
+      "pc": "PC14",
+      "variance_pct": 0.48,
+      "cumulative_pct": 96.54
+    },
+    {
+      "pc": "PC15",
+      "variance_pct": 0.44,
+      "cumulative_pct": 96.98
+    },
+    {
+      "pc": "PC16",
+      "variance_pct": 0.41,
+      "cumulative_pct": 97.39
+    },
+    {
+      "pc": "PC17",
+      "variance_pct": 0.32,
+      "cumulative_pct": 97.71
+    },
+    {
+      "pc": "PC18",
+      "variance_pct": 0.25,
+      "cumulative_pct": 97.96
+    },
+    {
+      "pc": "PC19",
+      "variance_pct": 0.23,
+      "cumulative_pct": 98.19
+    },
+    {
+      "pc": "PC20",
+      "variance_pct": 0.2,
+      "cumulative_pct": 98.4
+    }
+  ],
+  "pca_thresholds": {
+    "pc_80": 6,
+    "pc_90": 9,
+    "pc_95": 12
+  },
+  "learning_curve": [
+    {
+      "fraction_pct": 20,
+      "avg_train_samples": 87.8,
+      "knn_acc": 88.27,
+      "knn_macro_f1": 85.16,
+      "svm_acc": 88.63,
+      "svm_macro_f1": 84.96
+    },
+    {
+      "fraction_pct": 40,
+      "avg_train_samples": 177.6,
+      "knn_acc": 92.42,
+      "knn_macro_f1": 89.29,
+      "svm_acc": 93.14,
+      "svm_macro_f1": 90.78
+    },
+    {
+      "fraction_pct": 60,
+      "avg_train_samples": 265.6,
+      "knn_acc": 94.22,
+      "knn_macro_f1": 92.2,
+      "svm_acc": 94.95,
+      "svm_macro_f1": 93.39
+    },
+    {
+      "fraction_pct": 80,
+      "avg_train_samples": 355.4,
+      "knn_acc": 94.95,
+      "knn_macro_f1": 93.44,
+      "svm_acc": 95.49,
+      "svm_macro_f1": 94.17
+    },
+    {
+      "fraction_pct": 100,
+      "avg_train_samples": 443.2,
+      "knn_acc": 95.67,
+      "knn_macro_f1": 94.2,
+      "svm_acc": 96.39,
+      "svm_macro_f1": 95.09
+    }
+  ],
+  "error_cases": [
+    {
+      "sample_index": 42,
+      "fold": 2,
+      "true_label": "A",
+      "hands": 2,
+      "knn_pred": "A",
+      "svm_pred": "D",
+      "svm_conf": 34.9,
+      "svm_margin": 0.07,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Hanya SVM Salah"
+    },
+    {
+      "sample_index": 60,
+      "fold": 1,
+      "true_label": "B",
+      "hands": 2,
+      "knn_pred": "F",
+      "svm_pred": "B",
+      "svm_conf": 57.6,
+      "svm_margin": 0.426,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Hanya KNN Salah"
+    },
+    {
+      "sample_index": 67,
+      "fold": 1,
+      "true_label": "B",
+      "hands": 2,
+      "knn_pred": "H",
+      "svm_pred": "H",
+      "svm_conf": 38.0,
+      "svm_margin": 0.102,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 69,
+      "fold": 2,
+      "true_label": "B",
+      "hands": 2,
+      "knn_pred": "H",
+      "svm_pred": "H",
+      "svm_conf": 33.0,
+      "svm_margin": 0.078,
+      "ood_status": "BORDERLINE",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 70,
+      "fold": 3,
+      "true_label": "B",
+      "hands": 2,
+      "knn_pred": "H",
+      "svm_pred": "B",
+      "svm_conf": 48.0,
+      "svm_margin": 0.268,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Hanya KNN Salah"
+    },
+    {
+      "sample_index": 71,
+      "fold": 3,
+      "true_label": "B",
+      "hands": 2,
+      "knn_pred": "F",
+      "svm_pred": "F",
+      "svm_conf": 37.1,
+      "svm_margin": 0.093,
+      "ood_status": "BORDERLINE",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 73,
+      "fold": 5,
+      "true_label": "B",
+      "hands": 2,
+      "knn_pred": "H",
+      "svm_pred": "B",
+      "svm_conf": 56.8,
+      "svm_margin": 0.377,
+      "ood_status": "BORDERLINE",
+      "category": "Hanya KNN Salah"
+    },
+    {
+      "sample_index": 74,
+      "fold": 1,
+      "true_label": "B",
+      "hands": 2,
+      "knn_pred": "H",
+      "svm_pred": "B",
+      "svm_conf": 57.2,
+      "svm_margin": 0.399,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Hanya KNN Salah"
+    },
+    {
+      "sample_index": 78,
+      "fold": 3,
+      "true_label": "C",
+      "hands": 1,
+      "knn_pred": "L",
+      "svm_pred": "L",
+      "svm_conf": 74.8,
+      "svm_margin": 0.552,
+      "ood_status": "BORDERLINE",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 174,
+      "fold": 2,
+      "true_label": "D",
+      "hands": 2,
+      "knn_pred": "A",
+      "svm_pred": "D",
+      "svm_conf": 68.7,
+      "svm_margin": 0.537,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Hanya KNN Salah"
+    },
+    {
+      "sample_index": 197,
+      "fold": 4,
+      "true_label": "D",
+      "hands": 2,
+      "knn_pred": "B",
+      "svm_pred": "B",
+      "svm_conf": 65.1,
+      "svm_margin": 0.505,
+      "ood_status": "OUT_OF_DISTRIBUTION",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 200,
+      "fold": 5,
+      "true_label": "D",
+      "hands": 2,
+      "knn_pred": "D",
+      "svm_pred": "A",
+      "svm_conf": 39.3,
+      "svm_margin": 0.096,
+      "ood_status": "BORDERLINE",
+      "category": "Hanya SVM Salah"
+    },
+    {
+      "sample_index": 250,
+      "fold": 2,
+      "true_label": "E",
+      "hands": 1,
+      "knn_pred": "C",
+      "svm_pred": "L",
+      "svm_conf": 93.0,
+      "svm_margin": 0.879,
+      "ood_status": "BORDERLINE",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 274,
+      "fold": 1,
+      "true_label": "F",
+      "hands": 2,
+      "knn_pred": "F",
+      "svm_pred": "B",
+      "svm_conf": 32.4,
+      "svm_margin": 0.1,
+      "ood_status": "OUT_OF_DISTRIBUTION",
+      "category": "Hanya SVM Salah"
+    },
+    {
+      "sample_index": 284,
+      "fold": 2,
+      "true_label": "F",
+      "hands": 2,
+      "knn_pred": "G",
+      "svm_pred": "G",
+      "svm_conf": 33.4,
+      "svm_margin": 0.072,
+      "ood_status": "BORDERLINE",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 289,
+      "fold": 2,
+      "true_label": "F",
+      "hands": 2,
+      "knn_pred": "B",
+      "svm_pred": "F",
+      "svm_conf": 64.1,
+      "svm_margin": 0.471,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Hanya KNN Salah"
+    },
+    {
+      "sample_index": 290,
+      "fold": 1,
+      "true_label": "F",
+      "hands": 2,
+      "knn_pred": "B",
+      "svm_pred": "F",
+      "svm_conf": 63.8,
+      "svm_margin": 0.537,
+      "ood_status": "BORDERLINE",
+      "category": "Hanya KNN Salah"
+    },
+    {
+      "sample_index": 291,
+      "fold": 2,
+      "true_label": "F",
+      "hands": 2,
+      "knn_pred": "F",
+      "svm_pred": "G",
+      "svm_conf": 29.7,
+      "svm_margin": 0.033,
+      "ood_status": "BORDERLINE",
+      "category": "Hanya SVM Salah"
+    },
+    {
+      "sample_index": 315,
+      "fold": 4,
+      "true_label": "H",
+      "hands": 2,
+      "knn_pred": "H",
+      "svm_pred": "A",
+      "svm_conf": 29.0,
+      "svm_margin": 0.084,
+      "ood_status": "OUT_OF_DISTRIBUTION",
+      "category": "Hanya SVM Salah"
+    },
+    {
+      "sample_index": 337,
+      "fold": 1,
+      "true_label": "H",
+      "hands": 2,
+      "knn_pred": "G",
+      "svm_pred": "D",
+      "svm_conf": 37.8,
+      "svm_margin": 0.061,
+      "ood_status": "OUT_OF_DISTRIBUTION",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 345,
+      "fold": 3,
+      "true_label": "H",
+      "hands": 2,
+      "knn_pred": "B",
+      "svm_pred": "D",
+      "svm_conf": 48.0,
+      "svm_margin": 0.187,
+      "ood_status": "BORDERLINE",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 348,
+      "fold": 5,
+      "true_label": "H",
+      "hands": 2,
+      "knn_pred": "F",
+      "svm_pred": "B",
+      "svm_conf": 29.4,
+      "svm_margin": 0.138,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 398,
+      "fold": 4,
+      "true_label": "I",
+      "hands": 1,
+      "knn_pred": "C",
+      "svm_pred": "C",
+      "svm_conf": 38.6,
+      "svm_margin": 0.079,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 447,
+      "fold": 4,
+      "true_label": "K",
+      "hands": 2,
+      "knn_pred": "B",
+      "svm_pred": "F",
+      "svm_conf": 71.4,
+      "svm_margin": 0.564,
+      "ood_status": "OUT_OF_DISTRIBUTION",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 449,
+      "fold": 4,
+      "true_label": "K",
+      "hands": 2,
+      "knn_pred": "B",
+      "svm_pred": "B",
+      "svm_conf": 41.8,
+      "svm_margin": 0.258,
+      "ood_status": "OUT_OF_DISTRIBUTION",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 465,
+      "fold": 4,
+      "true_label": "L",
+      "hands": 1,
+      "knn_pred": "E",
+      "svm_pred": "K",
+      "svm_conf": 40.1,
+      "svm_margin": 0.173,
+      "ood_status": "BORDERLINE",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 466,
+      "fold": 5,
+      "true_label": "L",
+      "hands": 1,
+      "knn_pred": "C",
+      "svm_pred": "C",
+      "svm_conf": 36.5,
+      "svm_margin": 0.166,
+      "ood_status": "BORDERLINE",
+      "category": "Keduanya Salah"
+    },
+    {
+      "sample_index": 472,
+      "fold": 4,
+      "true_label": "L",
+      "hands": 1,
+      "knn_pred": "I",
+      "svm_pred": "L",
+      "svm_conf": 58.0,
+      "svm_margin": 0.381,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Hanya KNN Salah"
+    },
+    {
+      "sample_index": 526,
+      "fold": 3,
+      "true_label": "L",
+      "hands": 1,
+      "knn_pred": "C",
+      "svm_pred": "L",
+      "svm_conf": 47.7,
+      "svm_margin": 0.066,
+      "ood_status": "IN_DISTRIBUTION",
+      "category": "Hanya KNN Salah"
+    }
+  ],
+  "calibration": {
+    "svm_conf_correct_mean": 83.7,
+    "svm_conf_wrong_mean": 44.16,
+    "svm_margin_correct_mean": 0.772,
+    "svm_margin_wrong_mean": 0.215,
+    "svm_ambig_count": 17,
+    "svm_ambig_pct": 3.07,
+    "svm_acc_when_clear": 98.51,
+    "svm_acc_when_ambig": 29.41,
+    "knn_conf_correct_mean": 53.32,
+    "knn_conf_wrong_mean": 31.56,
+    "knn_margin_correct_mean": 0.353,
+    "knn_margin_wrong_mean": 0.09,
+    "knn_ambig_count": 63,
+    "knn_ambig_pct": 11.37,
+    "knn_acc_when_clear": 99.19,
+    "knn_acc_when_ambig": 68.25
+  },
+  "ood_diagnostics": {
+    "thresholds_full": {
+      "median": 7.87,
+      "p90": 33.96,
+      "p95": 47.0,
+      "p98": 65.84,
+      "max": 163.19
+    },
+    "oof_in_dist_count": 510,
+    "oof_in_dist_pct": 92.06,
+    "oof_borderline_count": 34,
+    "oof_borderline_pct": 6.14,
+    "oof_ood_count": 10,
+    "oof_ood_pct": 1.81,
+    "oof_mean_ratio_p95": 0.29,
+    "stress_tests": [
+      {
+        "scenario": "Pose Valid OOF (N=554)",
+        "n": 554,
+        "in_dist": 510,
+        "borderline": 34,
+        "ood": 10,
+        "flagged_pct": 7.94,
+        "strict_ood_pct": 1.81,
+        "mean_ratio_p95": 0.29
+      },
+      {
+        "scenario": "Okulasi Tangan ke-2 Hilang (2T→1T)",
+        "n": 227,
+        "in_dist": 226,
+        "borderline": 0,
+        "ood": 1,
+        "flagged_pct": 0.44,
+        "strict_ood_pct": 0.44,
+        "mean_ratio_p95": 0.56
+      },
+      {
+        "scenario": "Pose Terdistorsi Ekstrem (σ=0,45)",
+        "n": 200,
+        "in_dist": 0,
+        "borderline": 0,
+        "ood": 200,
+        "flagged_pct": 100.0,
+        "strict_ood_pct": 100.0,
+        "mean_ratio_p95": 5.06
+      },
+      {
+        "scenario": "Derau Acak Gaussian (Pose Non-Isyarat)",
+        "n": 200,
+        "in_dist": 0,
+        "borderline": 0,
+        "ood": 200,
+        "flagged_pct": 100.0,
+        "strict_ood_pct": 100.0,
+        "mean_ratio_p95": 7.45
+      }
+    ]
+  }
+}

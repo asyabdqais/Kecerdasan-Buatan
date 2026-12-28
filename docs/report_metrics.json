@@ -1,0 +1,1224 @@
+{
+  "dataset": {
+    "csv_path": "bisindo_web\\landmarks.csv",
+    "n_samples": 554,
+    "n_columns": 129,
+    "feature_dim": 128,
+    "n_classes": 11,
+    "classes": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "K",
+      "L"
+    ],
+    "one_hand_classes": [
+      "C",
+      "E",
+      "I",
+      "L"
+    ],
+    "two_hand_classes": [
+      "A",
+      "B",
+      "D",
+      "F",
+      "G",
+      "H",
+      "K"
+    ],
+    "one_hand_samples": 327,
+    "one_hand_pct": 59.03,
+    "two_hand_samples": 227,
+    "two_hand_pct": 40.97,
+    "min_class": {
+      "label": "G",
+      "count": 22,
+      "pct": 3.97,
+      "hands": 2
+    },
+    "max_class": {
+      "label": "L",
+      "count": 96,
+      "pct": 17.33,
+      "hands": 1
+    },
+    "imbalance_ratio": 4.36,
+    "max_abs_hand2_on_1h_samples": 0.0,
+    "nonzero_hand2_on_2h_samples": 227,
+    "distribution": [
+      {
+        "label": "A",
+        "count": 45,
+        "pct": 8.12,
+        "hands": 2
+      },
+      {
+        "label": "B",
+        "count": 30,
+        "pct": 5.42,
+        "hands": 2
+      },
+      {
+        "label": "C",
+        "count": 95,
+        "pct": 17.15,
+        "hands": 1
+      },
+      {
+        "label": "D",
+        "count": 36,
+        "pct": 6.5,
+        "hands": 2
+      },
+      {
+        "label": "E",
+        "count": 59,
+        "pct": 10.65,
+        "hands": 1
+      },
+      {
+        "label": "F",
+        "count": 27,
+        "pct": 4.87,
+        "hands": 2
+      },
+      {
+        "label": "G",
+        "count": 22,
+        "pct": 3.97,
+        "hands": 2
+      },
+      {
+        "label": "H",
+        "count": 36,
+        "pct": 6.5,
+        "hands": 2
+      },
+      {
+        "label": "I",
+        "count": 77,
+        "pct": 13.9,
+        "hands": 1
+      },
+      {
+        "label": "K",
+        "count": 31,
+        "pct": 5.6,
+        "hands": 2
+      },
+      {
+        "label": "L",
+        "count": 96,
+        "pct": 17.33,
+        "hands": 1
+      }
+    ]
+  },
+  "cv_protocol": {
+    "is_loso_active": false,
+    "subject_column": null,
+    "n_splits": 5,
+    "protocol_name": "Stratified 5-Fold Out-of-Fold CV (LOSO-Ready; kolom subject_id belum tersedia)"
+  },
+  "primary_comparison": {
+    "KNN": {
+      "oof_correct": 530,
+      "oof_total": 554,
+      "oof_errors": 24,
+      "oof_accuracy": 95.67,
+      "macro_precision": 94.22,
+      "macro_recall": 94.27,
+      "macro_f1": 94.2,
+      "weighted_f1": 95.67,
+      "fold_acc_mean": 95.67,
+      "fold_acc_std": 0.87,
+      "fold_acc_min": 94.59,
+      "fold_acc_max": 97.27,
+      "fold_f1_mean": 94.08,
+      "fold_f1_std": 1.56,
+      "fold_f1_min": 92.02,
+      "fold_f1_max": 96.73,
+      "avg_train_ms_per_fold": 7.72,
+      "total_train_ms": 38.6,
+      "avg_infer_ms_per_sample": 0.1948,
+      "folds": [
+        {
+          "fold_index": 1,
+          "label": "Fold 1",
+          "n_train": 443,
+          "n_test": 111,
+          "correct": 106,
+          "accuracy": 95.5,
+          "macro_f1": 92.02,
+          "macro_precision": 92.12,
+          "macro_recall": 92.64,
+          "train_ms": 9.29,
+          "infer_ms_per_sample": 0.3678
+        },
+        {
+          "fold_index": 2,
+          "label": "Fold 2",
+          "n_train": 443,
+          "n_test": 111,
+          "correct": 106,
+          "accuracy": 95.5,
+          "macro_f1": 93.24,
+          "macro_precision": 94.17,
+          "macro_recall": 93.4,
+          "train_ms": 7.15,
+          "infer_ms_per_sample": 0.1234
+        },
+        {
+          "fold_index": 3,
+          "label": "Fold 3",
+          "n_train": 443,
+          "n_test": 111,
+          "correct": 106,
+          "accuracy": 95.5,
+          "macro_f1": 94.44,
+          "macro_precision": 94.41,
+          "macro_recall": 94.71,
+          "train_ms": 6.39,
+          "infer_ms_per_sample": 0.1317
+        },
+        {
+          "fold_index": 4,
+          "label": "Fold 4",
+          "n_train": 443,
+          "n_test": 111,
+          "correct": 105,
+          "accuracy": 94.59,
+          "macro_f1": 93.98,
+          "macro_precision": 95.21,
+          "macro_recall": 94.16,
+          "train_ms": 9.97,
+          "infer_ms_per_sample": 0.1366
+        },
+        {
+          "fold_index": 5,
+          "label": "Fold 5",
+          "n_train": 444,
+          "n_test": 110,
+          "correct": 107,
+          "accuracy": 97.27,
+          "macro_f1": 96.73,
+          "macro_precision": 96.89,
+          "macro_recall": 96.87,
+          "train_ms": 5.79,
+          "infer_ms_per_sample": 0.2144
+        }
+      ],
+      "confusion_matrix": [
+        [
+          45,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          23,
+          0,
+          0,
+          0,
+          2,
+          0,
+          5,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          94,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          34,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          58,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0,
+          0,
+          0,
+          24,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          22,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          1,
+          33,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          76,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          29,
+          0
+        ],
+        [
+          0,
+          0,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          92
+        ]
+      ],
+      "per_class": {
+        "A": {
+          "hands": 2,
+          "support": 45,
+          "tp": 45,
+          "errors": 0,
+          "precision": 97.83,
+          "recall": 100.0,
+          "f1": 98.9
+        },
+        "B": {
+          "hands": 2,
+          "support": 30,
+          "tp": 23,
+          "errors": 7,
+          "precision": 79.31,
+          "recall": 76.67,
+          "f1": 77.97
+        },
+        "C": {
+          "hands": 1,
+          "support": 95,
+          "tp": 94,
+          "errors": 1,
+          "precision": 95.92,
+          "recall": 98.95,
+          "f1": 97.41
+        },
+        "D": {
+          "hands": 2,
+          "support": 36,
+          "tp": 34,
+          "errors": 2,
+          "precision": 100.0,
+          "recall": 94.44,
+          "f1": 97.14
+        },
+        "E": {
+          "hands": 1,
+          "support": 59,
+          "tp": 58,
+          "errors": 1,
+          "precision": 98.31,
+          "recall": 98.31,
+          "f1": 98.31
+        },
+        "F": {
+          "hands": 2,
+          "support": 27,
+          "tp": 24,
+          "errors": 3,
+          "precision": 88.89,
+          "recall": 88.89,
+          "f1": 88.89
+        },
+        "G": {
+          "hands": 2,
+          "support": 22,
+          "tp": 22,
+          "errors": 0,
+          "precision": 91.67,
+          "recall": 100.0,
+          "f1": 95.65
+        },
+        "H": {
+          "hands": 2,
+          "support": 36,
+          "tp": 33,
+          "errors": 3,
+          "precision": 86.84,
+          "recall": 91.67,
+          "f1": 89.19
+        },
+        "I": {
+          "hands": 1,
+          "support": 77,
+          "tp": 76,
+          "errors": 1,
+          "precision": 98.7,
+          "recall": 98.7,
+          "f1": 98.7
+        },
+        "K": {
+          "hands": 2,
+          "support": 31,
+          "tp": 29,
+          "errors": 2,
+          "precision": 100.0,
+          "recall": 93.55,
+          "f1": 96.67
+        },
+        "L": {
+          "hands": 1,
+          "support": 96,
+          "tp": 92,
+          "errors": 4,
+          "precision": 98.92,
+          "recall": 95.83,
+          "f1": 97.35
+        }
+      },
+      "confused_pairs": [
+        {
+          "pair": "B <-> H",
+          "c1": "B",
+          "c2": "H",
+          "c1_as_c2": 5,
+          "c2_as_c1": 1,
+          "total_errors": 6
+        },
+        {
+          "pair": "B <-> F",
+          "c1": "B",
+          "c2": "F",
+          "c1_as_c2": 2,
+          "c2_as_c1": 2,
+          "total_errors": 4
+        },
+        {
+          "pair": "C <-> L",
+          "c1": "C",
+          "c2": "L",
+          "c1_as_c2": 1,
+          "c2_as_c1": 2,
+          "total_errors": 3
+        },
+        {
+          "pair": "B <-> K",
+          "c1": "B",
+          "c2": "K",
+          "c1_as_c2": 0,
+          "c2_as_c1": 2,
+          "total_errors": 2
+        },
+        {
+          "pair": "A <-> D",
+          "c1": "A",
+          "c2": "D",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "B <-> D",
+          "c1": "B",
+          "c2": "D",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "C <-> E",
+          "c1": "C",
+          "c2": "E",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "C <-> I",
+          "c1": "C",
+          "c2": "I",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "E <-> L",
+          "c1": "E",
+          "c2": "L",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "F <-> G",
+          "c1": "F",
+          "c2": "G",
+          "c1_as_c2": 1,
+          "c2_as_c1": 0,
+          "total_errors": 1
+        },
+        {
+          "pair": "F <-> H",
+          "c1": "F",
+          "c2": "H",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "G <-> H",
+          "c1": "G",
+          "c2": "H",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "I <-> L",
+          "c1": "I",
+          "c2": "L",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        }
+      ]
+    },
+    "SVM": {
+      "oof_correct": 534,
+      "oof_total": 554,
+      "oof_errors": 20,
+      "oof_accuracy": 96.39,
+      "macro_precision": 95.02,
+      "macro_recall": 95.22,
+      "macro_f1": 95.09,
+      "weighted_f1": 96.39,
+      "fold_acc_mean": 96.39,
+      "fold_acc_std": 1.14,
+      "fold_acc_min": 94.59,
+      "fold_acc_max": 97.3,
+      "fold_f1_mean": 95.06,
+      "fold_f1_std": 1.77,
+      "fold_f1_min": 92.74,
+      "fold_f1_max": 97.04,
+      "avg_train_ms_per_fold": 73.59,
+      "total_train_ms": 367.93,
+      "avg_infer_ms_per_sample": 0.0301,
+      "folds": [
+        {
+          "fold_index": 1,
+          "label": "Fold 1",
+          "n_train": 443,
+          "n_test": 111,
+          "correct": 108,
+          "accuracy": 97.3,
+          "macro_f1": 95.82,
+          "macro_precision": 96.18,
+          "macro_recall": 95.67,
+          "train_ms": 86.39,
+          "infer_ms_per_sample": 0.0311
+        },
+        {
+          "fold_index": 2,
+          "label": "Fold 2",
+          "n_train": 443,
+          "n_test": 111,
+          "correct": 106,
+          "accuracy": 95.5,
+          "macro_f1": 93.16,
+          "macro_precision": 94.24,
+          "macro_recall": 93.69,
+          "train_ms": 75.44,
+          "infer_ms_per_sample": 0.0274
+        },
+        {
+          "fold_index": 3,
+          "label": "Fold 3",
+          "n_train": 443,
+          "n_test": 111,
+          "correct": 108,
+          "accuracy": 97.3,
+          "macro_f1": 96.56,
+          "macro_precision": 96.89,
+          "macro_recall": 96.71,
+          "train_ms": 71.93,
+          "infer_ms_per_sample": 0.0354
+        },
+        {
+          "fold_index": 4,
+          "label": "Fold 4",
+          "n_train": 443,
+          "n_test": 111,
+          "correct": 105,
+          "accuracy": 94.59,
+          "macro_f1": 92.74,
+          "macro_precision": 93.03,
+          "macro_recall": 93.31,
+          "train_ms": 63.75,
+          "infer_ms_per_sample": 0.0274
+        },
+        {
+          "fold_index": 5,
+          "label": "Fold 5",
+          "n_train": 444,
+          "n_test": 110,
+          "correct": 107,
+          "accuracy": 97.27,
+          "macro_f1": 97.04,
+          "macro_precision": 97.34,
+          "macro_recall": 97.09,
+          "train_ms": 70.41,
+          "infer_ms_per_sample": 0.0292
+        }
+      ],
+      "confusion_matrix": [
+        [
+          44,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          27,
+          0,
+          0,
+          0,
+          1,
+          0,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          94,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          1,
+          1,
+          0,
+          34,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          58,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          24,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          22,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          2,
+          0,
+          0,
+          0,
+          32,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          76,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          29,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          94
+        ]
+      ],
+      "per_class": {
+        "A": {
+          "hands": 2,
+          "support": 45,
+          "tp": 44,
+          "errors": 1,
+          "precision": 95.65,
+          "recall": 97.78,
+          "f1": 96.7
+        },
+        "B": {
+          "hands": 2,
+          "support": 30,
+          "tp": 27,
+          "errors": 3,
+          "precision": 87.1,
+          "recall": 90.0,
+          "f1": 88.52
+        },
+        "C": {
+          "hands": 1,
+          "support": 95,
+          "tp": 94,
+          "errors": 1,
+          "precision": 97.92,
+          "recall": 98.95,
+          "f1": 98.43
+        },
+        "D": {
+          "hands": 2,
+          "support": 36,
+          "tp": 34,
+          "errors": 2,
+          "precision": 91.89,
+          "recall": 94.44,
+          "f1": 93.15
+        },
+        "E": {
+          "hands": 1,
+          "support": 59,
+          "tp": 58,
+          "errors": 1,
+          "precision": 100.0,
+          "recall": 98.31,
+          "f1": 99.15
+        },
+        "F": {
+          "hands": 2,
+          "support": 27,
+          "tp": 24,
+          "errors": 3,
+          "precision": 92.31,
+          "recall": 88.89,
+          "f1": 90.57
+        },
+        "G": {
+          "hands": 2,
+          "support": 22,
+          "tp": 22,
+          "errors": 0,
+          "precision": 91.67,
+          "recall": 100.0,
+          "f1": 95.65
+        },
+        "H": {
+          "hands": 2,
+          "support": 36,
+          "tp": 32,
+          "errors": 4,
+          "precision": 94.12,
+          "recall": 88.89,
+          "f1": 91.43
+        },
+        "I": {
+          "hands": 1,
+          "support": 77,
+          "tp": 76,
+          "errors": 1,
+          "precision": 100.0,
+          "recall": 98.7,
+          "f1": 99.35
+        },
+        "K": {
+          "hands": 2,
+          "support": 31,
+          "tp": 29,
+          "errors": 2,
+          "precision": 96.67,
+          "recall": 93.55,
+          "f1": 95.08
+        },
+        "L": {
+          "hands": 1,
+          "support": 96,
+          "tp": 94,
+          "errors": 2,
+          "precision": 97.92,
+          "recall": 97.92,
+          "f1": 97.92
+        }
+      },
+      "confused_pairs": [
+        {
+          "pair": "B <-> H",
+          "c1": "B",
+          "c2": "H",
+          "c1_as_c2": 2,
+          "c2_as_c1": 1,
+          "total_errors": 3
+        },
+        {
+          "pair": "A <-> D",
+          "c1": "A",
+          "c2": "D",
+          "c1_as_c2": 1,
+          "c2_as_c1": 1,
+          "total_errors": 2
+        },
+        {
+          "pair": "B <-> F",
+          "c1": "B",
+          "c2": "F",
+          "c1_as_c2": 1,
+          "c2_as_c1": 1,
+          "total_errors": 2
+        },
+        {
+          "pair": "C <-> L",
+          "c1": "C",
+          "c2": "L",
+          "c1_as_c2": 1,
+          "c2_as_c1": 1,
+          "total_errors": 2
+        },
+        {
+          "pair": "D <-> H",
+          "c1": "D",
+          "c2": "H",
+          "c1_as_c2": 0,
+          "c2_as_c1": 2,
+          "total_errors": 2
+        },
+        {
+          "pair": "F <-> G",
+          "c1": "F",
+          "c2": "G",
+          "c1_as_c2": 2,
+          "c2_as_c1": 0,
+          "total_errors": 2
+        },
+        {
+          "pair": "A <-> H",
+          "c1": "A",
+          "c2": "H",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "B <-> D",
+          "c1": "B",
+          "c2": "D",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "B <-> K",
+          "c1": "B",
+          "c2": "K",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "C <-> I",
+          "c1": "C",
+          "c2": "I",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "E <-> L",
+          "c1": "E",
+          "c2": "L",
+          "c1_as_c2": 1,
+          "c2_as_c1": 0,
+          "total_errors": 1
+        },
+        {
+          "pair": "F <-> K",
+          "c1": "F",
+          "c2": "K",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        },
+        {
+          "pair": "K <-> L",
+          "c1": "K",
+          "c2": "L",
+          "c1_as_c2": 0,
+          "c2_as_c1": 1,
+          "total_errors": 1
+        }
+      ]
+    },
+    "agreement": {
+      "both_correct": 525,
+      "only_svm_correct": 9,
+      "only_knn_correct": 5,
+      "both_wrong": 15,
+      "prediction_agreement_count": 534,
+      "prediction_agreement_pct": 96.39
+    }
+  },
+  "knn_ablation": [
+    {
+      "k": 1,
+      "metric": "manhattan",
+      "oof_accuracy": 95.67,
+      "macro_f1": 94.2,
+      "weighted_f1": 95.67,
+      "fold_acc_mean": 95.67,
+      "fold_acc_std": 0.87,
+      "avg_train_ms_per_fold": 6.28,
+      "avg_infer_ms_per_sample": 0.1225,
+      "oof_errors": 24
+    },
+    {
+      "k": 3,
+      "metric": "manhattan",
+      "oof_accuracy": 94.95,
+      "macro_f1": 93.6,
+      "weighted_f1": 94.93,
+      "fold_acc_mean": 94.95,
+      "fold_acc_std": 1.22,
+      "avg_train_ms_per_fold": 6.11,
+      "avg_infer_ms_per_sample": 0.1201,
+      "oof_errors": 28
+    },
+    {
+      "k": 5,
+      "metric": "manhattan",
+      "oof_accuracy": 93.68,
+      "macro_f1": 91.45,
+      "weighted_f1": 93.66,
+      "fold_acc_mean": 93.68,
+      "fold_acc_std": 2.05,
+      "avg_train_ms_per_fold": 6.27,
+      "avg_infer_ms_per_sample": 0.1249,
+      "oof_errors": 35
+    },
+    {
+      "k": 7,
+      "metric": "manhattan",
+      "oof_accuracy": 91.7,
+      "macro_f1": 88.98,
+      "weighted_f1": 91.66,
+      "fold_acc_mean": 91.7,
+      "fold_acc_std": 3.08,
+      "avg_train_ms_per_fold": 6.45,
+      "avg_infer_ms_per_sample": 0.1179,
+      "oof_errors": 46
+    },
+    {
+      "k": 1,
+      "metric": "euclidean",
+      "oof_accuracy": 95.13,
+      "macro_f1": 93.33,
+      "weighted_f1": 95.11,
+      "fold_acc_mean": 95.13,
+      "fold_acc_std": 1.21,
+      "avg_train_ms_per_fold": 5.43,
+      "avg_infer_ms_per_sample": 0.141,
+      "oof_errors": 27
+    },
+    {
+      "k": 3,
+      "metric": "euclidean",
+      "oof_accuracy": 94.4,
+      "macro_f1": 92.97,
+      "weighted_f1": 94.35,
+      "fold_acc_mean": 94.4,
+      "fold_acc_std": 1.04,
+      "avg_train_ms_per_fold": 4.5,
+      "avg_infer_ms_per_sample": 0.1472,
+      "oof_errors": 31
+    },
+    {
+      "k": 5,
+      "metric": "euclidean",
+      "oof_accuracy": 93.14,
+      "macro_f1": 90.67,
+      "weighted_f1": 93.1,
+      "fold_acc_mean": 93.14,
+      "fold_acc_std": 2.17,
+      "avg_train_ms_per_fold": 4.62,
+      "avg_infer_ms_per_sample": 0.1559,
+      "oof_errors": 38
+    },
+    {
+      "k": 7,
+      "metric": "euclidean",
+      "oof_accuracy": 90.79,
+      "macro_f1": 87.73,
+      "weighted_f1": 90.79,
+      "fold_acc_mean": 90.79,
+      "fold_acc_std": 1.74,
+      "avg_train_ms_per_fold": 5.11,
+      "avg_infer_ms_per_sample": 0.1506,
+      "oof_errors": 51
+    }
+  ],
+  "svm_ablation": [
+    {
+      "kernel": "linear",
+      "C": 0.1,
+      "oof_accuracy": 96.75,
+      "macro_f1": 95.75,
+      "weighted_f1": 96.75,
+      "fold_acc_mean": 96.75,
+      "fold_acc_std": 1.46,
+      "avg_train_ms_per_fold": 72.43,
+      "avg_infer_ms_per_sample": 0.0329,
+      "oof_errors": 18
+    },
+    {
+      "kernel": "linear",
+      "C": 1.0,
+      "oof_accuracy": 96.39,
+      "macro_f1": 95.09,
+      "weighted_f1": 96.39,
+      "fold_acc_mean": 96.39,
+      "fold_acc_std": 1.14,
+      "avg_train_ms_per_fold": 100.99,
+      "avg_infer_ms_per_sample": 0.0408,
+      "oof_errors": 20
+    },
+    {
+      "kernel": "linear",
+      "C": 10.0,
+      "oof_accuracy": 96.39,
+      "macro_f1": 95.09,
+      "weighted_f1": 96.39,
+      "fold_acc_mean": 96.39,
+      "fold_acc_std": 1.14,
+      "avg_train_ms_per_fold": 81.61,
+      "avg_infer_ms_per_sample": 0.0349,
+      "oof_errors": 20
+    },
+    {
+      "kernel": "rbf",
+      "C": 0.1,
+      "oof_accuracy": 75.81,
+      "macro_f1": 65.35,
+      "weighted_f1": 73.77,
+      "fold_acc_mean": 75.82,
+      "fold_acc_std": 3.04,
+      "avg_train_ms_per_fold": 270.4,
+      "avg_infer_ms_per_sample": 0.1733,
+      "oof_errors": 134
+    },
+    {
+      "kernel": "rbf",
+      "C": 1.0,
+      "oof_accuracy": 94.95,
+      "macro_f1": 93.46,
+      "weighted_f1": 94.94,
+      "fold_acc_mean": 94.94,
+      "fold_acc_std": 0.43,
+      "avg_train_ms_per_fold": 154.71,
+      "avg_infer_ms_per_sample": 0.1114,
+      "oof_errors": 28
+    },
+    {
+      "kernel": "rbf",
+      "C": 10.0,
+      "oof_accuracy": 96.39,
+      "macro_f1": 95.19,
+      "weighted_f1": 96.41,
+      "fold_acc_mean": 96.39,
+      "fold_acc_std": 0.98,
+      "avg_train_ms_per_fold": 135.45,
+      "avg_infer_ms_per_sample": 0.0829,
+      "oof_errors": 20
+    }
+  ],
+  "region_importance": [
+    {
+      "region": "Telunjuk",
+      "importance_pct": 21.42,
+      "n_features": 24
+    },
+    {
+      "region": "Kelingking",
+      "importance_pct": 20.46,
+      "n_features": 24
+    },
+    {
+      "region": "Ibu Jari",
+      "importance_pct": 19.88,
+      "n_features": 24
+    },
+    {
+      "region": "Jari Manis",
+      "importance_pct": 18.63,
+      "n_features": 24
+    },
+    {
+      "region": "Jari Tengah",
+      "importance_pct": 17.34,
+      "n_features": 24
+    },
+    {
+      "region": "Relasi 2 Tangan (dx, dy)",
+      "importance_pct": 2.26,
+      "n_features": 2
+    }
+  ]
+}
