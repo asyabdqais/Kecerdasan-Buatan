@@ -58,7 +58,7 @@
   {#key app.route}
     <div
       class="route-frame"
-      in:fly={{ y: reduceMotion ? 0 : 10, duration: reduceMotion ? 0 : 240, easing: cubicOut }}
+      in:fly={{ y: reduceMotion ? 0 : 12, duration: reduceMotion ? 0 : 360, easing: cubicOut }}
     >
       {#if app.route === 'home'}
         <HomeView />

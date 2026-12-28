@@ -3,7 +3,7 @@
  * Respects prefers-reduced-motion and only animates GPU-composited transform + opacity.
  */
 export function reveal(node, options = {}) {
-  const { delay = 0, y = 14, threshold = 0.12 } = options;
+  const { delay = 0, y = 22, threshold = 0.1 } = options;
 
   const reduceMotion =
     typeof window !== 'undefined' &&
@@ -15,7 +15,7 @@ export function reveal(node, options = {}) {
 
   node.style.opacity = '0';
   node.style.transform = `translate3d(0, ${y}px, 0)`;
-  node.style.transition = `opacity 420ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, transform 480ms cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms`;
+  node.style.transition = `opacity 740ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, transform 860ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms`;
   node.style.willChange = 'opacity, transform';
 
   const observer = new IntersectionObserver(
@@ -27,11 +27,11 @@ export function reveal(node, options = {}) {
           observer.unobserve(node);
           window.setTimeout(() => {
             node.style.willChange = '';
-          }, 560 + delay);
+          }, 960 + delay);
         }
       }
     },
-    { threshold }
+    { threshold, rootMargin: '0px 0px -40px 0px' }
   );
 
   observer.observe(node);

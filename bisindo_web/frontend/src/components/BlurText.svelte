@@ -62,9 +62,9 @@
     transform: translateY(20px);
     will-change: transform, opacity, filter;
     transition:
-      opacity 560ms cubic-bezier(0.16, 1, 0.3, 1),
-      filter 600ms cubic-bezier(0.16, 1, 0.3, 1),
-      transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+      opacity 780ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 820ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 860ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .blur-text-line[data-dir='top'] .blur-piece {

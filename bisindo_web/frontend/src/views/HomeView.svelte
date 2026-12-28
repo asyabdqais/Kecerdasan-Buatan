@@ -250,7 +250,7 @@
       <div class="squares-tilt">
         <Squares
           direction="diagonal"
-          speed={0.5}
+          speed={0.35}
           squareSize={54}
           borderColor={isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(9, 9, 11, 0.09)'}
           hoverFillColor={isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(9, 9, 11, 0.07)'}
@@ -311,7 +311,7 @@
 
                   <div class="w-kpi tabular">
                     {#if ev}
-                      <CountUp to={primaryAcc} decimals={decimalPlaces(primaryAcc)} suffix="%" delay={380} />
+                      <CountUp to={primaryAcc} decimals={decimalPlaces(primaryAcc)} suffix="%" delay={2050} duration={1350} />
                     {:else}
                       —
                     {/if}
@@ -327,7 +327,7 @@
                   <div class="meter-track" style="margin-top:16px;">
                     <div
                       class="meter-fill ok bar-grow"
-                      style="width:{Math.min(100, primaryAcc)}%; --bar-delay: 520ms;"
+                      style="width:{Math.min(100, primaryAcc)}%; --bar-delay: 2220ms;"
                     ></div>
                   </div>
                 </SpotlightCard>
@@ -364,11 +364,11 @@
                           <div
                             class="rank-fill bar-grow"
                             class:amber={i === 0}
-                            style="width:{Math.min(100, m.acc)}%; --bar-delay: {580 + i * 90}ms;"
+                            style="width:{Math.min(100, m.acc)}%; --bar-delay: {2980 + i * 160}ms;"
                           ></div>
                         </div>
                         <span class="rank-val tabular" class:highlight={i === 0}>
-                          <CountUp to={m.acc} decimals={decimalPlaces(m.acc)} suffix="%" delay={460 + i * 90} />
+                          <CountUp to={m.acc} decimals={decimalPlaces(m.acc)} suffix="%" delay={2880 + i * 160} duration={1350} />
                         </span>
                       </div>
                     {/each}
@@ -383,8 +383,8 @@
         <div class="hero-center">
           <!-- Bold Tight-Tracked Plus Jakarta Sans H1 with Word-by-Word Masked Blur Reveal -->
           <h1 class="hero-headline">
-            <BlurText text="Pahami isyarat BISINDO" animateBy="words" direction="bottom" delay={60} startDelay={70} />
-            <BlurText text="dalam sekejap" animateBy="words" direction="bottom" delay={60} startDelay={240} />
+            <BlurText text="Pahami isyarat BISINDO" animateBy="words" direction="bottom" delay={135} startDelay={220} />
+            <BlurText text="dalam sekejap" animateBy="words" direction="bottom" delay={145} startDelay={660} />
           </h1>
 
           <!-- Subtitle -->
@@ -420,28 +420,28 @@
           <div class="hero-quick-links">
             <button
               class="quick-pill chip-enter"
-              style="--chip-delay: 540ms;"
+              style="--chip-delay: 1460ms;"
               onclick={() => app.navigate('studio', { action: 'trendcam' })}
             >
               Trend Cam
             </button>
             <button
               class="quick-pill chip-enter"
-              style="--chip-delay: 590ms;"
+              style="--chip-delay: 1580ms;"
               onclick={() => app.navigate('academy', { mode: 'quiz', autoStartQuiz: true })}
             >
               Kuis 5 Soal
             </button>
             <button
               class="quick-pill chip-enter"
-              style="--chip-delay: 640ms;"
+              style="--chip-delay: 1700ms;"
               onclick={() => app.navigate('studio', { action: 'text2sign' })}
             >
               Teks → Isyarat
             </button>
             <button
               class="quick-pill chip-enter"
-              style="--chip-delay: 690ms;"
+              style="--chip-delay: 1820ms;"
               onclick={() => app.navigate('pca')}
             >
               Peta PCA 2D
@@ -487,7 +487,7 @@
 
                   <div class="sent-headline">
                     <span class="w-kpi-md tabular">
-                      <CountUp to={f1Breakdown.strong} decimals={0} suffix="%" delay={430} />
+                      <CountUp to={f1Breakdown.strong} decimals={0} suffix="%" delay={2480} duration={1350} />
                     </span>
                     <span class="sent-label">kelas F1 ≥ 90%</span>
                   </div>
@@ -496,19 +496,19 @@
                     {#if f1Breakdown.strong > 0}
                       <div
                         class="seg-bar seg-ok bar-grow"
-                        style="width:{f1Breakdown.strong}%; --bar-delay: 540ms;"
+                        style="width:{f1Breakdown.strong}%; --bar-delay: 2620ms;"
                       ></div>
                     {/if}
                     {#if f1Breakdown.mid > 0}
                       <div
                         class="seg-bar seg-neutral bar-grow"
-                        style="width:{f1Breakdown.mid}%; --bar-delay: 640ms;"
+                        style="width:{f1Breakdown.mid}%; --bar-delay: 2760ms;"
                       ></div>
                     {/if}
                     {#if f1Breakdown.low > 0}
                       <div
                         class="seg-bar seg-err bar-grow"
-                        style="width:{f1Breakdown.low}%; --bar-delay: 720ms;"
+                        style="width:{f1Breakdown.low}%; --bar-delay: 2880ms;"
                       ></div>
                     {/if}
                   </div>
@@ -602,7 +602,7 @@
   <section class="section-wrap" aria-label="Fitur Utama">
     <div class="pillars-grid">
       {#each PILLARS as item, idx}
-        <div use:reveal={{ delay: idx * 60 }}>
+        <div use:reveal={{ delay: idx * 140 }}>
           <SpotlightCard
             as="button"
             onclick={item.action}
@@ -917,29 +917,29 @@
 
   .hero-mounted .sp-1 {
     stroke-dashoffset: 0;
-    transition-delay: 900ms;
+    transition-delay: 2520ms;
   }
 
   .hero-mounted .sketch-head.sp-1 {
-    transition-delay: 1750ms;
+    transition-delay: 3420ms;
   }
 
   .hero-mounted .sp-2 {
     stroke-dashoffset: 0;
-    transition-delay: 1050ms;
+    transition-delay: 2920ms;
   }
 
   .hero-mounted .sketch-head.sp-2 {
-    transition-delay: 1900ms;
+    transition-delay: 3820ms;
   }
 
   .hero-mounted .sp-3 {
     stroke-dashoffset: 0;
-    transition-delay: 1200ms;
+    transition-delay: 3680ms;
   }
 
   .hero-mounted .sketch-head.sp-3 {
-    transition-delay: 2050ms;
+    transition-delay: 4520ms;
   }
 
   /* ==========================================================================
@@ -988,10 +988,10 @@
 
   .enter-subtitle {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(16px);
     transition:
-      opacity 520ms ease-out 350ms,
-      transform 560ms cubic-bezier(0.16, 1, 0.3, 1) 350ms;
+      opacity 760ms ease-out 960ms,
+      transform 840ms cubic-bezier(0.22, 1, 0.36, 1) 960ms;
   }
 
   .hero-mounted .enter-subtitle {
@@ -1008,10 +1008,10 @@
     width: 100%;
     max-width: 560px;
     opacity: 0;
-    transform: translateY(12px) scale(0.95);
+    transform: translateY(16px) scale(0.96);
     transition:
-      opacity 480ms ease-out 450ms,
-      transform 600ms cubic-bezier(0.22, 1.12, 0.36, 1) 450ms;
+      opacity 780ms ease-out 1200ms,
+      transform 860ms cubic-bezier(0.22, 1, 0.36, 1) 1200ms;
   }
 
   .hero-mounted .command-enter {
@@ -1172,8 +1172,8 @@
     opacity: 1;
     transform: translateY(0);
     transition:
-      opacity 420ms ease-out var(--chip-delay, 550ms),
-      transform 460ms cubic-bezier(0.16, 1, 0.3, 1) var(--chip-delay, 550ms),
+      opacity 640ms ease-out var(--chip-delay, 1460ms),
+      transform 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--chip-delay, 1460ms),
       border-color 160ms var(--ease) 0ms,
       color 160ms var(--ease) 0ms,
       background 160ms var(--ease) 0ms;
@@ -1201,7 +1201,7 @@
     gap: 20px;
   }
 
-  /* Layer A: Spring Corner Entrance */
+  /* Layer A: Calm Sequential One-by-One Card Entrance (After Header & Center Hero) */
   .card-entrance {
     position: relative;
     pointer-events: none;
@@ -1209,32 +1209,36 @@
     will-change: transform, opacity;
   }
 
+  /* 1st Side Card: Left Top (SVM Linear Akurasi) */
   .enter-tl {
-    transform: translate3d(-44px, -24px, 0) scale(0.95);
+    transform: translate3d(-34px, -16px, 0) scale(0.96);
     transition:
-      opacity 540ms ease-out 180ms,
-      transform 760ms cubic-bezier(0.22, 1.12, 0.36, 1) 180ms;
+      opacity 840ms ease-out 1920ms,
+      transform 960ms cubic-bezier(0.22, 1, 0.36, 1) 1920ms;
   }
 
-  .enter-bl {
-    transform: translate3d(-44px, 28px, 0) scale(0.95);
-    transition:
-      opacity 540ms ease-out 280ms,
-      transform 760ms cubic-bezier(0.22, 1.12, 0.36, 1) 280ms;
-  }
-
+  /* 2nd Side Card: Right Top (Stabilitas Kelas) */
   .enter-tr {
-    transform: translate3d(44px, -24px, 0) scale(0.95);
+    transform: translate3d(34px, -16px, 0) scale(0.96);
     transition:
-      opacity 540ms ease-out 380ms,
-      transform 760ms cubic-bezier(0.22, 1.12, 0.36, 1) 380ms;
+      opacity 840ms ease-out 2320ms,
+      transform 960ms cubic-bezier(0.22, 1, 0.36, 1) 2320ms;
   }
 
-  .enter-br {
-    transform: translate3d(44px, 28px, 0) scale(0.95);
+  /* 3rd Side Card: Left Bottom (Benchmark Model) */
+  .enter-bl {
+    transform: translate3d(-34px, 20px, 0) scale(0.96);
     transition:
-      opacity 540ms ease-out 480ms,
-      transform 760ms cubic-bezier(0.22, 1.12, 0.36, 1) 480ms;
+      opacity 840ms ease-out 2720ms,
+      transform 960ms cubic-bezier(0.22, 1, 0.36, 1) 2720ms;
+  }
+
+  /* 4th Side Card: Right Bottom (XAI Coach) */
+  .enter-br {
+    transform: translate3d(34px, 20px, 0) scale(0.96);
+    transition:
+      opacity 840ms ease-out 3120ms,
+      transform 960ms cubic-bezier(0.22, 1, 0.36, 1) 3120ms;
   }
 
   .hero-mounted .card-entrance {
@@ -1261,10 +1265,10 @@
   }
 
   @media (min-width: 1080px) {
-    .float-a { animation: float-left 5.5s ease-in-out infinite; }
-    .float-b { animation: float-left 6.8s ease-in-out -1.7s infinite; }
-    .float-c { animation: float-right 6.2s ease-in-out -0.9s infinite; }
-    .float-d { animation: float-right 7.4s ease-in-out -2.8s infinite; }
+    .float-a { animation: float-left 7.6s ease-in-out infinite; }
+    .float-b { animation: float-left 8.8s ease-in-out -1.9s infinite; }
+    .float-c { animation: float-right 8.2s ease-in-out -1.1s infinite; }
+    .float-d { animation: float-right 9.4s ease-in-out -3.2s infinite; }
   }
 
   @keyframes float-left {
@@ -1311,7 +1315,7 @@
   .bar-grow {
     transform-origin: left center;
     transform: scaleX(0);
-    transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--bar-delay, 500ms);
+    transition: transform 1150ms cubic-bezier(0.22, 1, 0.36, 1) var(--bar-delay, 2200ms);
   }
 
   .hero-mounted .bar-grow {

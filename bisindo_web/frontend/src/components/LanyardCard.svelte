@@ -239,7 +239,7 @@
   class="lanyard-slot"
   class:visible
   class:elevated={isDragging || settledZ}
-  style="--drop-delay: {Math.min(index, 2) * 100}ms;"
+  style="--drop-delay: {Math.min(index, 2) * 190}ms;"
 >
   <!-- Top Metallic Rail Pin -->
   <div class="rail-pin" aria-hidden="true">
@@ -402,26 +402,34 @@
                       </span>
                       <span class="back-flip-cue">↻ Balik</span>
                     </div>
+                  </div>
 
-                    <!-- Back Contributor Name + Bio -->
-                    <div class="back-identity">
-                      <h3 class="back-name">{contributor.name}</h3>
-                      <p class="back-org">Isyarat · BISINDO Vision AI</p>
-                    </div>
-
-                    <div class="back-section">
-                      <span class="label-xs">Fokus Kontribusi</span>
-                      <p class="back-bio">{contributor.bio}</p>
-                    </div>
-
-                    <div class="back-section">
-                      <span class="label-xs">Tech Stack</span>
-                      <div class="tech-pills">
-                        {#each contributor.tech as t}
-                          <span class="tech-chip">{t}</span>
-                        {/each}
+                  <!-- Centered Minimal Identity Block (Fokus Kontribusi & Tech Stack Removed) -->
+                  <div class="back-center">
+                    {#if resolvedAvatarUrl && !imgError}
+                      <div class="back-avatar-ring" style="border-color:{contributor.accentBorder};">
+                        <img
+                          src={resolvedAvatarUrl}
+                          alt={contributor.name}
+                          class="back-avatar-img"
+                          draggable="false"
+                        />
                       </div>
-                    </div>
+                    {/if}
+                    <h3 class="back-name">{contributor.name}</h3>
+                    <p class="back-org">Isyarat · BISINDO Vision AI</p>
+                    {#if contributor.githubHandle}
+                      <a
+                        href={contributor.githubUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="mono back-handle"
+                        onpointerdown={stopSocialEvent}
+                        onclick={stopSocialEvent}
+                      >
+                        {contributor.githubHandle}
+                      </a>
+                    {/if}
                   </div>
 
                   <!-- Back Footer: Faux Barcode + Protected GitHub / LinkedIn Links -->
@@ -558,10 +566,10 @@
     width: 100%;
     max-width: 310px;
     opacity: 0;
-    transform: translate3d(0, -64px, 0) scale(0.96);
+    transform: translate3d(0, -48px, 0) scale(0.97);
     transition:
-      opacity 460ms ease-out var(--drop-delay, 0ms),
-      transform 780ms cubic-bezier(0.22, 1.24, 0.36, 1) var(--drop-delay, 0ms);
+      opacity 720ms ease-out var(--drop-delay, 0ms),
+      transform 980ms cubic-bezier(0.22, 1, 0.36, 1) var(--drop-delay, 0ms);
   }
 
   @media (min-width: 1280px) {
@@ -601,12 +609,12 @@
     user-select: none;
     -webkit-user-select: none;
     touch-action: none;
-    will-change: transform;
     border-radius: 16px;
   }
 
   .badge-drag-host.grabbing {
     cursor: grabbing;
+    will-change: transform;
   }
 
   /* 3D Click-to-Flip Scene & Rotor */
@@ -633,7 +641,6 @@
     width: 100%;
     height: 100%;
     transform-style: preserve-3d;
-    will-change: transform;
   }
 
   .card-face {
@@ -645,11 +652,11 @@
   }
 
   .face-front {
-    transform: rotateY(0deg) translateZ(0.5px);
+    transform: rotateY(0deg);
   }
 
   .face-back {
-    transform: rotateY(180deg) translateZ(0.5px);
+    transform: rotateY(180deg) translateZ(1px);
   }
 
   .hidden-face {
@@ -754,6 +761,7 @@
     object-fit: cover;
     object-position: top;
     display: block;
+    image-rendering: -webkit-optimize-contrast;
     transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -821,7 +829,7 @@
 
   .front-name {
     font-family: var(--font-display);
-    font-size: 18px;
+    font-size: clamp(15px, 1.3vw, 17px);
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--ink);
@@ -869,7 +877,6 @@
     justify-content: space-between;
     gap: 8px;
     padding-bottom: 14px;
-    margin-bottom: 16px;
     border-bottom: 1px solid var(--line-subtle);
   }
 
@@ -879,51 +886,69 @@
     color: var(--ink-muted);
   }
 
-  .back-identity {
-    margin-bottom: 18px;
+  .back-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 16px 8px;
+    gap: 6px;
+  }
+
+  .back-avatar-ring {
+    width: 68px;
+    height: 68px;
+    border-radius: 9999px;
+    padding: 2px;
+    border: 1.5px solid var(--line-strong);
+    background: var(--bg-nested);
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .back-avatar-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    object-fit: cover;
+    object-position: top;
+    display: block;
+    image-rendering: -webkit-optimize-contrast;
   }
 
   .back-name {
     font-family: var(--font-display);
-    font-size: 21px;
+    font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.03em;
     color: var(--ink);
-    line-height: 1.15;
+    line-height: 1.2;
   }
 
   .back-org {
-    margin-top: 4px;
     font-size: 12px;
     color: var(--ink-muted);
   }
 
-  .back-section {
-    margin-bottom: 18px;
-  }
-
-  .back-bio {
-    margin-top: 7px;
-    font-size: 13.5px;
-    line-height: 1.6;
-    color: var(--ink-secondary);
-  }
-
-  .tech-pills {
+  .back-handle {
     margin-top: 8px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-nested);
+    border: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+    text-decoration: none;
+    transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
   }
 
-  .tech-chip {
-    padding: 4px 10px;
-    border-radius: 7px;
-    background: var(--bg-nested);
-    border: 1px solid var(--line-subtle);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--ink-secondary);
+  .back-handle:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
   }
 
   /* Back Footer */

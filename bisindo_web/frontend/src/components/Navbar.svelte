@@ -316,7 +316,7 @@
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line-subtle);
-    animation: nav-enter 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: nav-enter 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   @keyframes nav-enter {
