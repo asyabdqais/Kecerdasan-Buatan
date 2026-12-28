@@ -356,9 +356,16 @@
                         class="photo-fallback"
                         style="background: radial-gradient(circle at 50% 38%, {contributor.accentTint} 0%, rgba(24,24,28,0.96) 72%);"
                       >
+                        <!-- Subtle Viewfinder Corner Brackets -->
+                        <span class="vf vf-tl" aria-hidden="true"></span>
+                        <span class="vf vf-tr" aria-hidden="true"></span>
+                        <span class="vf vf-bl" aria-hidden="true"></span>
+                        <span class="vf vf-br" aria-hidden="true"></span>
+
                         <span class="fallback-monogram" style="color:{contributor.accent};">
                           {contributor.monogram}
                         </span>
+                        <span class="mono fallback-caption">{contributor.id} · PHOTO SLOT</span>
                       </div>
                     {/if}
                   </div>
@@ -803,6 +810,26 @@
   .badge-drag-host:hover .fallback-monogram {
     transform: scale(1.05);
   }
+
+  .fallback-caption {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.28);
+  }
+
+  /* Faint Corner Viewfinder Guides */
+  .vf {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .vf-tl { top: 12px; left: 12px; border-width: 1.5px 0 0 1.5px; border-top-left-radius: 3px; }
+  .vf-tr { top: 12px; right: 12px; border-width: 1.5px 1.5px 0 0; border-top-right-radius: 3px; }
+  .vf-bl { bottom: 12px; left: 12px; border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 3px; }
+  .vf-br { bottom: 12px; right: 12px; border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 3px; }
 
   /* Centered Bottom Info Area */
   .front-info {

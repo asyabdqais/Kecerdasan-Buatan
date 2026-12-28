@@ -32,8 +32,10 @@ function createStore() {
   let cameraActive = $state(false);
 
   // Cross-view handoff states
-  let studioAutoAction = $state(null); // 'camera' | 'sim' | null
+  let studioAutoAction = $state(null); // 'camera' | 'sim' | 'text2sign' | null
   let academyLaunch = $state(null);
+  let datasetRecorderOpen = $state(false);
+  let recorderInitialLetter = $state(null);
   let lastFeatures = $state(null);
   let lastHands = $state(0);
   let lastPrediction = $state(null);
@@ -147,6 +149,15 @@ function createStore() {
     } catch (_) {}
   }
 
+  function openDatasetRecorder(letter = null) {
+    recorderInitialLetter = letter;
+    datasetRecorderOpen = true;
+  }
+
+  function closeDatasetRecorder() {
+    datasetRecorderOpen = false;
+  }
+
   function recordPrediction(data, features, hands) {
     lastPrediction = data;
     lastFeatures = features;
@@ -185,6 +196,8 @@ function createStore() {
     set studioAutoAction(v) { studioAutoAction = v; },
     get academyLaunch() { return academyLaunch; },
     set academyLaunch(v) { academyLaunch = v; },
+    get datasetRecorderOpen() { return datasetRecorderOpen; },
+    get recorderInitialLetter() { return recorderInitialLetter; },
     get lastFeatures() { return lastFeatures; },
     get lastHands() { return lastHands; },
     get lastPrediction() { return lastPrediction; },
@@ -197,6 +210,8 @@ function createStore() {
     navigate,
     markMastered,
     resetMastered,
+    openDatasetRecorder,
+    closeDatasetRecorder,
     recordPrediction,
   };
 }

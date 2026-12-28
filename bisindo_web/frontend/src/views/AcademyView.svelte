@@ -22,8 +22,9 @@
   import SplitText from '../components/SplitText.svelte';
   import { reveal } from '../lib/reveal.js';
 
-  let mode = $state('practice'); // 'practice' | 'quiz'
+  let mode = $state('practice'); // 'practice' | 'pairs' | 'quiz'
   let selectedLetter = $state('A');
+  let selectedPairIdx = $state(0);
   let confirmReset = $state(false);
 
   let showXaiOverlay = $state(true);
@@ -67,6 +68,29 @@
 
   const activeGuide = $derived(guides.find((g) => g.label === selectedLetter) || guides[0] || null);
   const activeIndex = $derived(Math.max(0, guides.findIndex((g) => g.label === selectedLetter)));
+  const confusedPairs = $derived.by(() => {
+    const raw = app.bootstrap?.evaluation?.confused_pairs;
+    if (Array.isArray(raw) && raw.length > 0) return raw;
+    return [
+      {
+        pair: ['B', 'H'],
+        label: 'B ↔ H',
+        errors: 0,
+        diff_fingers: ['Telunjuk', 'Jari Tengah'],
+        diff_summary: 'Bandingkan posisi jari telunjuk dan jari tengah antara B dan H.',
+      },
+      {
+        pair: ['F', 'G'],
+        label: 'F ↔ G',
+        errors: 0,
+        diff_fingers: ['Ibu Jari', 'Telunjuk'],
+        diff_summary: 'Perhatikan arah ibu jari dan bukaan telunjuk pada F dan G.',
+      },
+    ];
+  });
+  const activePair = $derived(confusedPairs[selectedPairIdx] || confusedPairs[0] || null);
+  const pairGuideA = $derived(activePair ? guides.find((g) => g.label === activePair.pair[0]) || null : null);
+  const pairGuideB = $derived(activePair ? guides.find((g) => g.label === activePair.pair[1]) || null : null);
   const quizScore = $derived(quizResults.filter((r) => r.passed).length);
   const quizMissed = $derived(quizResults.filter((r) => !r.passed).map((r) => r.target));
 
@@ -448,14 +472,15 @@
 
 <div>
   <PageHeader
-    title="Belajar & Kuis"
-    subtitle="Pelajari bentuk 11 huruf dan uji lewat kamera."
+    title="Belajar & Kuis BISINDO"
+    subtitle="Latih posisi jari dan uji hafalan huruf A–L."
     background="particles"
     titleEffect="split"
   >
     {#snippet actions()}
       <div class="tabs" role="tablist">
         <button class="tab-btn" class:active={mode === 'practice'} onclick={() => switchMode('practice')}>Latihan</button>
+        <button class="tab-btn" class:active={mode === 'pairs'} onclick={() => switchMode('pairs')}>Pasangan Rawan</button>
         <button class="tab-btn" class:active={mode === 'quiz'} onclick={() => switchMode('quiz')}>Kuis</button>
       </div>
     {/snippet}
@@ -463,8 +488,84 @@
 
   <input bind:this={fileInputEl} type="file" accept="image/*" hidden onchange={handlePhotoUpload} />
 
+  <!-- ==================== MODE PASANGAN RAWAN TERTUKAR ==================== -->
+  {#if mode === 'pairs'}
+    <section class="pairs-wrap rail-band" in:fade={{ duration: 150 }}>
+      <div class="pairs-picker no-scrollbar">
+        {#each confusedPairs as p, idx}
+          <button
+            type="button"
+            class="pair-pill"
+            class:active={selectedPairIdx === idx}
+            onclick={() => (selectedPairIdx = idx)}
+          >
+            <span class="mono">{p.label}</span>
+            {#if p.errors > 0}
+              <span class="pair-err-badge tabular">{p.errors}×</span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+
+      {#if activePair && pairGuideA && pairGuideB}
+        <div class="pairs-grid">
+          <ObsidianCard mode="interactive" padding="20px">
+            <div class="pane-head">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="pane-title">Huruf {pairGuideA.label}</span>
+                <span class="tag tag-accent">{pairGuideA.hands} Tangan</span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-sm"
+                onclick={() => { mode = 'practice'; selectLetter(pairGuideA.label); }}
+              >
+                Latih {pairGuideA.label} →
+              </button>
+            </div>
+            <LetterPhotoGuide guide={pairGuideA} aspect="4/3" />
+            <p class="pair-tip">{pairGuideA.tip}</p>
+          </ObsidianCard>
+
+          <ObsidianCard mode="interactive" padding="20px">
+            <div class="pane-head">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="pane-title">Huruf {pairGuideB.label}</span>
+                <span class="tag tag-accent">{pairGuideB.hands} Tangan</span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-sm"
+                onclick={() => { mode = 'practice'; selectLetter(pairGuideB.label); }}
+              >
+                Latih {pairGuideB.label} →
+              </button>
+            </div>
+            <LetterPhotoGuide guide={pairGuideB} aspect="4/3" />
+            <p class="pair-tip">{pairGuideB.tip}</p>
+          </ObsidianCard>
+        </div>
+
+        <ObsidianCard mode="static" padding="16px 20px" className="pair-diff-bar">
+          <div class="pair-diff-inner">
+            <div>
+              <span class="label-xs">Pembeda Utama · {activePair.label}</span>
+              <p class="pair-diff-desc">{activePair.diff_summary}</p>
+            </div>
+            {#if activePair.diff_fingers?.length}
+              <div class="pair-diff-pills">
+                {#each activePair.diff_fingers as f}
+                  <span class="tag tag-warn">{f}</span>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        </ObsidianCard>
+      {/if}
+    </section>
+
   <!-- ==================== MODE KUIS: READY SCREEN ==================== -->
-  {#if mode === 'quiz' && quizPhase === 'ready'}
+  {:else if mode === 'quiz' && quizPhase === 'ready'}
     <section class="rail-band" in:fade={{ duration: 150 }}>
       <ObsidianCard mode="interactive" prism={true} padding="56px 32px" className="quiz-center-card">
         <span class="label-xs" style="color:var(--accent-text);">Kuis Hafalan &amp; Eja Kata</span>
@@ -1064,6 +1165,91 @@
   .cs-dot.on { background: var(--ok); }
   .cs-dot.cyan.on { background: #38BDF8; }
 
+  .pairs-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-bottom: 44px;
+  }
+
+  .pairs-picker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .pair-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    background: var(--bg-surface);
+    color: var(--ink-secondary);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  }
+
+  .pair-pill.active {
+    background: var(--action-bg);
+    border-color: transparent;
+    color: var(--action-ink);
+  }
+
+  .pair-err-badge {
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--warn-bg);
+    color: var(--accent-text);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+
+  .pair-pill.active .pair-err-badge {
+    background: rgba(9, 9, 11, 0.14);
+    color: inherit;
+  }
+
+  .pairs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .pair-tip {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-secondary);
+  }
+
+  .pair-diff-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .pair-diff-desc {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  .pair-diff-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
   .quiz-prompt {
     aspect-ratio: 16 / 10;
     border: 1px solid var(--line);
@@ -1399,6 +1585,7 @@
 
   @media (max-width: 767px) {
     .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pairs-grid { grid-template-columns: 1fr; }
   }
 
   @media (max-width: 639px) {

@@ -13,7 +13,7 @@
 
   let dragging = $state(false);
   let busy = $state(false);
-  let statusText = $state('');
+  let statusText = $state('Siap menerima berkas');
   let summary = $state(null);
   let rows = $state([]);
   let activeFilter = $state('all');
@@ -117,7 +117,7 @@
 
 <div>
   <PageHeader
-    title="Uji Massal"
+    title="Uji Massal Pengajar"
     subtitle="Evaluasi banyak foto sekaligus dan ekspor CSV."
     background="dotgrid"
     titleEffect="decrypted"
@@ -212,9 +212,7 @@
             </div>
           {/if}
         </div>
-        {#if statusText}
-          <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">{statusText}</span>
-        {/if}
+        <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">{statusText}</span>
       </div>
 
       <!-- Desktop Table View (>= 720px) -->

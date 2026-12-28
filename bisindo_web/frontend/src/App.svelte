@@ -13,6 +13,7 @@
   import PcaView from './views/PcaView.svelte';
   import EvalView from './views/EvalView.svelte';
   import ApiDocsView from './views/ApiDocsView.svelte';
+  import DatasetRecorderModal from './components/DatasetRecorderModal.svelte';
   import PhotoCaptureModal from './components/PhotoCaptureModal.svelte';
   import PhotoLightboxModal from './components/PhotoLightboxModal.svelte';
   import CursorGlow from './components/CursorGlow.svelte';
@@ -80,6 +81,9 @@
 
 <!-- Subtle Ambient Cursor Glow (Native OS Cursor Preserved 100%) -->
 <CursorGlow />
+
+<!-- Global Dataset Contribution Studio (LOSO Burst Recorder) -->
+<DatasetRecorderModal />
 
 <!-- Global Real Hand Photo Capture & Lightbox Modals -->
 <PhotoCaptureModal />

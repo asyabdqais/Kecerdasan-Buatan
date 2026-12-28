@@ -29,6 +29,7 @@
   /* Typography Families — Bold Modern Grotesque SaaS (Zero Serifs) */
   --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-sans: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-hand: 'Caveat', cursive;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 
   /* Obsidian Surfaces */
@@ -43,6 +44,7 @@
   --row-hover: rgba(255, 255, 255, 0.028);
   --bg-stage: #0D0D10;
   --grid-line: rgba(255, 255, 255, 0.045);
+  --callout-stroke: rgba(255, 255, 255, 0.22);
 
   /* Hairline Borders */
   --line-subtle: rgba(255, 255, 255, 0.06);
@@ -127,6 +129,7 @@
   --row-hover: rgba(9, 9, 11, 0.028);
   --bg-stage: #0F0F12;
   --grid-line: rgba(9, 9, 11, 0.045);
+  --callout-stroke: rgba(9, 9, 11, 0.24);
 
   --line-subtle: rgba(9, 9, 11, 0.06);
   --line: rgba(9, 9, 11, 0.09);
@@ -240,6 +243,10 @@ code {
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.035em;
+}
+
+.hand-note {
+  font-family: var(--font-hand);
 }
 
 .mono {

@@ -8,6 +8,8 @@
 
   const ORDER = ['SVM', 'KNN'];
 
+  let cvTab = $state('kfold5'); // 'kfold5' | 'loso'
+  let cvTabInitialized = $state(false);
   let cmModel = $state('SVM');
   let inspected = $state(null);
 
@@ -15,7 +17,14 @@
   const cvProto = $derived(ev?.cv_protocol || app.bootstrap?.cv_protocol || null);
   const kfold5Cv = $derived(ev?.cv_protocols?.kfold5 || null);
   const losoCv = $derived(ev?.cv_protocols?.loso || null);
-  const activeCv = $derived(cvProto?.loso_active && losoCv?.active ? losoCv : (kfold5Cv || ev));
+  const activeCv = $derived(cvTab === 'loso' ? losoCv : (kfold5Cv || ev));
+
+  $effect(() => {
+    if (!cvTabInitialized && cvProto) {
+      cvTab = cvProto.loso_active ? 'loso' : 'kfold5';
+      cvTabInitialized = true;
+    }
+  });
 
   const models = $derived(activeCv?.active ? activeCv.models : null);
   const perSubject = $derived(activeCv?.active ? (activeCv.per_subject || []) : []);
@@ -45,6 +54,11 @@
 
   function modelShortName(key) {
     return key === 'SVM' ? 'SVM Linear' : 'KNN (K=1)';
+  }
+
+  function switchCvTab(next) {
+    cvTab = next;
+    inspected = null;
   }
 
   function cellStyle(rIdx, cIdx, val) {
@@ -78,31 +92,77 @@
 <div>
   <PageHeader
     title="Evaluasi Model"
-    subtitle={`Hasil pengujian 5-Fold Cross-Validation KNN & SVM Linear (${ev?.dataset?.total_samples || 554} sampel).`}
+    subtitle={`Benchmark KNN & SVM Linear dengan 5-Fold & LOSO CV (${ev?.dataset?.total_samples || 554} sampel).`}
     background="particles"
     titleEffect="split"
-  />
+  >
+    {#snippet actions()}
+      <div class="tabs" role="tablist" aria-label="Protokol Cross-Validation">
+        <button
+          type="button"
+          class="tab-btn"
+          class:active={cvTab === 'kfold5'}
+          onclick={() => switchCvTab('kfold5')}
+        >
+          5-Fold OOF
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          class:active={cvTab === 'loso'}
+          onclick={() => switchCvTab('loso')}
+        >
+          LOSO {losoCv?.active ? `(${losoCv.n_subjects})` : '(Siap)'}
+        </button>
+      </div>
+    {/snippet}
+  </PageHeader>
 
   {#if ev}
-    <!-- Single Clean CV Status Note -->
+    <!-- Single Compact CV Info Strip -->
     {#if cvProto}
       <section class="rail-band" style="padding-bottom:14px;">
         <div class="proto-strip" class:loso={cvProto.loso_active}>
           <span class="proto-strip-text">
             {cvProto.loso_active
-              ? `Mode LOSO (${cvProto.n_subjects} Subjek) & ${cvProto.n_folds}-Fold OOF Aktif.`
-              : 'Dataset belum memiliki kolom subject_id; evaluasi saat ini menggunakan 5-Fold OOF.'}
+              ? `Mode LOSO (${cvProto.n_subjects} Subjek) & ${cvProto.n_folds}-Fold OOF Aktif`
+              : `Mode ${cvProto.n_folds}-Fold OOF · Tambah subject_id untuk LOSO`}
           </span>
-          {#if activeCv?.active}
-            <span class="mono proto-meta">
-              OOF {activeCv.oof_correct}/{activeCv.oof_total} · OOD Valid {activeCv.ood_in_dist_rate.toFixed(2)}%
-            </span>
-          {/if}
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            {#if activeCv?.active}
+              <span class="mono proto-meta">
+                OOF {activeCv.oof_correct}/{activeCv.oof_total} · OOD Valid {activeCv.ood_in_dist_rate.toFixed(2)}%
+              </span>
+            {/if}
+            <button type="button" class="btn btn-ink btn-sm" onclick={() => app.openDatasetRecorder()}>
+              <span>Rekam Sampel</span>
+            </button>
+          </div>
         </div>
       </section>
     {/if}
 
-    {#if models}
+    {#if cvTab === 'loso' && !losoCv?.active}
+      <section class="rail-band" style="padding-bottom:40px;">
+        <ObsidianCard mode="static" padding="32px 28px">
+          <div class="loso-empty-inner">
+            <StatusBadge tone="accent">LOSO · Menunggu subject_id</StatusBadge>
+            <h2 class="loso-empty-title">Kolom subject_id belum ada di landmarks.csv</h2>
+            <p class="loso-empty-sub">
+              Tambahkan kolom <code>subject_id</code> (min. 2 subjek) untuk menjalankan Leave-One-Subject-Out CV pada KNN &amp; SVM Linear.
+            </p>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-ink" onclick={() => app.openDatasetRecorder()}>
+                Rekam Sampel (subject_id)
+              </button>
+              <button type="button" class="btn" onclick={() => switchCvTab('kfold5')}>
+                Lihat 5-Fold OOF
+              </button>
+            </div>
+          </div>
+        </ObsidianCard>
+      </section>
+    {:else if models}
       <!-- Top 3 KPI Cards (#1 SVM Linear, #2 KNN, Macro F1 & Latensi) -->
       <section class="kpi-strip-3 rail-band">
         {#each rankedKeys as k, idx}
@@ -159,7 +219,7 @@
             <ObsidianCard mode="static" padding="24px">
               <div class="loso-head">
                 <div class="pane-title" style="margin:0;">
-                  {cvProto?.loso_active
+                  {cvTab === 'loso'
                     ? `Rincian LOSO (${activeCv.n_subjects} Subjek)`
                     : `Rincian ${activeCv.n_folds}-Fold OOF`}
                 </div>
@@ -173,7 +233,7 @@
                 <table class="ledger-table f1-table">
                   <thead>
                     <tr>
-                      <th>{cvProto?.loso_active ? 'Subjek' : 'Fold'}</th>
+                      <th>{cvTab === 'loso' ? 'Subjek' : 'Fold'}</th>
                       <th>Sampel</th>
                       <th>SVM Linear</th>
                       <th>KNN (K=1)</th>
@@ -383,6 +443,31 @@
   .proto-strip.loso { border-color: var(--ok-border); }
   .proto-strip-text { font-size: 13px; font-weight: 500; color: var(--ink-secondary); }
   .proto-meta { font-size: 11.5px; color: var(--ink-muted); white-space: nowrap; }
+
+  .loso-empty-inner {
+    text-align: center;
+    max-width: 500px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .loso-empty-title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+
+  .loso-empty-sub {
+    font-size: 13px;
+    color: var(--ink-secondary);
+    line-height: 1.55;
+    margin-bottom: 6px;
+  }
 
   .loso-head {
     display: flex;

@@ -13,7 +13,6 @@
     compact = false,
     aspect = '4/3',
     showControls = true,
-    allowCapture = true,
     className = '',
   } = $props();
 
@@ -87,19 +86,17 @@
       </button>
     </div>
 
-    {#if allowCapture}
-      <!-- Bottom-Right Discreet Photo Capture / Replace Pill -->
-      <button
-        type="button"
-        class="lpg-capture-btn"
-        class:subtle={Boolean(photoSrc)}
-        onclick={(e) => { e.stopPropagation(); guidePhotos.openCapture(letter); }}
-        title={photoSrc ? `Ganti atau unduh foto huruf ${letter}` : `Pasang foto tangan asli untuk huruf ${letter}`}
-      >
-        <Icon name="camera" size={12} />
-        <span>{photoSrc ? 'Ganti Foto' : '+ Pasang Foto'}</span>
-      </button>
-    {/if}
+    <!-- Bottom-Right Discreet Photo Capture / Replace Pill -->
+    <button
+      type="button"
+      class="lpg-capture-btn"
+      class:subtle={Boolean(photoSrc)}
+      onclick={(e) => { e.stopPropagation(); guidePhotos.openCapture(letter); }}
+      title={photoSrc ? `Ganti atau unduh foto huruf ${letter}` : `Pasang foto tangan asli untuk huruf ${letter}`}
+    >
+      <Icon name="camera" size={12} />
+      <span>{photoSrc ? 'Ganti Foto' : '+ Pasang Foto'}</span>
+    </button>
   {/if}
 </div>
 
