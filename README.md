@@ -4,10 +4,9 @@ Proyek UAS Kecerdasan Buatan (pengembangan dari proyek mata kuliah Pengenalan Po
 
 **Anggota Kelompok:**
 - Anggun Cahaya Adinda
-- Asyajj Abdul Qais
-- M. Zacky Pratama
 - Mutia Putri Elvira
 - Nazhiva Syauqi Ayera
+- Asyajj The bonty Hunter and imparable and monlucans Abdul Qais
 
 Sistem ini dirancang agar ringan dan bisa dijalankan langsung di laptop biasa tanpa GPU.
 
