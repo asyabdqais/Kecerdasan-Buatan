@@ -332,13 +332,6 @@
                       </svg>
                       <span class="badge-brand-txt">Isyarat</span>
                     </div>
-                    <div class="badge-serial">
-                      <span class="mono">{contributor.id}</span>
-                      <span
-                        class="accent-dot"
-                        style="background:{contributor.accent}; box-shadow: 0 0 10px {contributor.accent};"
-                      ></span>
-                    </div>
                   </div>
 
                   <!-- Large Framed Square Portrait Container (~62% card height) -->
@@ -365,7 +358,7 @@
                         <span class="fallback-monogram" style="color:{contributor.accent};">
                           {contributor.monogram}
                         </span>
-                        <span class="mono fallback-caption">{contributor.id} · PHOTO SLOT</span>
+                        <span class="mono fallback-caption">PHOTO SLOT</span>
                       </div>
                     {/if}
                   </div>
@@ -399,17 +392,14 @@
                   <div>
                     <div class="punch-slot" aria-hidden="true"></div>
 
-                    <!-- Back Top Bar: Serial + Role Pill + Flip Back Cue -->
+                    <!-- Back Top Bar: Role Pill + Flip Back Cue -->
                     <div class="back-top-bar">
-                      <div style="display:flex;align-items:center;gap:8px;">
-                        <span class="mono back-serial">{contributor.id}</span>
-                        <span
-                          class="role-pill"
-                          style="background:{contributor.accentTint}; border-color:{contributor.accentBorder}; color:{contributor.accent};"
-                        >
-                          {contributor.roleTag}
-                        </span>
-                      </div>
+                      <span
+                        class="role-pill"
+                        style="background:{contributor.accentTint}; border-color:{contributor.accentBorder}; color:{contributor.accent};"
+                      >
+                        {contributor.roleTag}
+                      </span>
                       <span class="back-flip-cue">↻ Balik</span>
                     </div>
 
@@ -745,21 +735,6 @@
     color: var(--ink);
   }
 
-  .badge-serial {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 11px;
-    color: var(--ink-muted);
-  }
-
-  .accent-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    display: inline-block;
-  }
-
   /* Large Framed Square Portrait Container */
   .photo-frame {
     position: relative;
@@ -896,11 +871,6 @@
     padding-bottom: 14px;
     margin-bottom: 16px;
     border-bottom: 1px solid var(--line-subtle);
-  }
-
-  .back-serial {
-    font-size: 11.5px;
-    color: var(--ink-muted);
   }
 
   .back-flip-cue {

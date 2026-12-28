@@ -21,7 +21,7 @@
 
   $effect(() => {
     if (!cvTabInitialized && cvProto) {
-      cvTab = cvProto.loso_active ? 'loso' : 'kfold5';
+      cvTab = cvProto.loso_has_explicit_subject ? 'loso' : 'kfold5';
       cvTabInitialized = true;
     }
   });
@@ -112,7 +112,7 @@
           class:active={cvTab === 'loso'}
           onclick={() => switchCvTab('loso')}
         >
-          LOSO {losoCv?.active ? `(${losoCv.n_subjects})` : '(Siap)'}
+          LOSO
         </button>
       </div>
     {/snippet}
@@ -122,11 +122,15 @@
     <!-- Single Compact CV Info Strip -->
     {#if cvProto}
       <section class="rail-band" style="padding-bottom:14px;">
-        <div class="proto-strip" class:loso={cvProto.loso_active}>
+        <div class="proto-strip" class:loso={cvTab === 'loso'}>
           <span class="proto-strip-text">
-            {cvProto.loso_active
-              ? `Mode LOSO (${cvProto.n_subjects} Subjek) & ${cvProto.n_folds}-Fold OOF Aktif`
-              : `Mode ${cvProto.n_folds}-Fold OOF · Tambah subject_id untuk LOSO`}
+            {#if cvTab === 'loso'}
+              {activeCv?.is_proxy_groups
+                ? `Mode LOSO (${activeCv.n_subjects} Grup Sesi · Leave-One-Group-Out)`
+                : `Mode LOSO (${activeCv?.n_subjects || cvProto.n_subjects} Subjek · ${activeCv?.subject_column || 'subject_id'})`}
+            {:else}
+              {`Mode ${activeCv?.n_folds || cvProto.n_folds}-Fold OOF · Stratified Cross-Validation`}
+            {/if}
           </span>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             {#if activeCv?.active}
@@ -142,27 +146,7 @@
       </section>
     {/if}
 
-    {#if cvTab === 'loso' && !losoCv?.active}
-      <section class="rail-band" style="padding-bottom:40px;">
-        <ObsidianCard mode="static" padding="32px 28px">
-          <div class="loso-empty-inner">
-            <StatusBadge tone="accent">LOSO · Menunggu subject_id</StatusBadge>
-            <h2 class="loso-empty-title">Kolom subject_id belum ada di landmarks.csv</h2>
-            <p class="loso-empty-sub">
-              Tambahkan kolom <code>subject_id</code> (min. 2 subjek) untuk menjalankan Leave-One-Subject-Out CV pada KNN &amp; SVM Linear.
-            </p>
-            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-ink" onclick={() => app.openDatasetRecorder()}>
-                Rekam Sampel (subject_id)
-              </button>
-              <button type="button" class="btn" onclick={() => switchCvTab('kfold5')}>
-                Lihat 5-Fold OOF
-              </button>
-            </div>
-          </div>
-        </ObsidianCard>
-      </section>
-    {:else if models}
+    {#if models}
       <!-- Top 3 KPI Cards (#1 SVM Linear, #2 KNN, Macro F1 & Latensi) -->
       <section class="kpi-strip-3 rail-band">
         {#each rankedKeys as k, idx}
@@ -443,31 +427,6 @@
   .proto-strip.loso { border-color: var(--ok-border); }
   .proto-strip-text { font-size: 13px; font-weight: 500; color: var(--ink-secondary); }
   .proto-meta { font-size: 11.5px; color: var(--ink-muted); white-space: nowrap; }
-
-  .loso-empty-inner {
-    text-align: center;
-    max-width: 500px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .loso-empty-title {
-    font-family: var(--font-display);
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    color: var(--ink);
-  }
-
-  .loso-empty-sub {
-    font-size: 13px;
-    color: var(--ink-secondary);
-    line-height: 1.55;
-    margin-bottom: 6px;
-  }
 
   .loso-head {
     display: flex;

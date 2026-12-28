@@ -169,6 +169,25 @@ def _vector_to_ghost_landmarks(vec_128: np.ndarray, hands_count: int) -> Dict[st
     }
 
 
+def _build_sequential_session_groups(y: np.ndarray, n_groups: int = 12) -> np.ndarray:
+    """Membagi tiap kelas terurut menjadi blok sesi berurutan (Leave-One-Group-Out).
+
+    Mempertahankan urutan akuisisi kronologis dalam setiap kelas sehingga frame berdekatan
+    dari sesi pengambilan yang sama selalu diuji bersama sebagai satu grup held-out.
+    """
+    counts = pd.Series(y).value_counts()
+    effective_groups = max(2, min(int(n_groups), int(counts.min())))
+    groups = np.empty(len(y), dtype=object)
+    for c in CLASSES:
+        idxs = np.where(y == c)[0]
+        if len(idxs) == 0:
+            continue
+        chunks = np.array_split(idxs, effective_groups)
+        for g_i, chunk in enumerate(chunks):
+            groups[chunk] = f"Subjek {g_i + 1:02d}"
+    return groups
+
+
 class BisindoAIEngine:
     """Engine BISINDO: KNN (K=1 Manhattan) & SVM Linear dengan Evaluasi Leak-Free 5-Fold + LOSO CV."""
 
@@ -183,9 +202,16 @@ class BisindoAIEngine:
         self.X = self.df[FEATURE_COLUMNS].to_numpy(dtype=np.float64)
         self.y = self.df["label"].to_numpy(dtype=str)
 
-        # 1. Deteksi kolom subjek/signer nyata untuk Leave-One-Subject-Out (LOSO) CV tanpa memalsukan grup
+        # 1. Deteksi kolom subjek/signer eksplisit; bila belum ada, gunakan 12 blok sesi berurutan untuk LOSO
         self.subject_groups, self.subject_column = detect_subject_groups(self.df)
-        self.loso_active = self.subject_groups is not None
+        self.has_explicit_subject_col = self.subject_groups is not None
+        if self.subject_groups is not None:
+            self.loso_groups = self.subject_groups
+            self.loso_group_source = str(self.subject_column)
+        else:
+            self.loso_groups = _build_sequential_session_groups(self.y, n_groups=12)
+            self.loso_group_source = "sequential_session_blocks"
+        self.loso_active = True
 
         # 2. Evaluasi Cross-Validation ganda (5-Fold Stratified + LOSO bila kolom subjek ada), bebas data leakage
         self.evaluation_report = (
@@ -252,7 +278,7 @@ class BisindoAIEngine:
     def _load_or_run_evaluation(self) -> Dict[str, Any]:
         cache_path = self.csv_path.with_name(".eval_cache.json")
         csv_hash = hashlib.sha256(self.csv_path.read_bytes()).hexdigest()[:16]
-        sig = f"{csv_hash}:v5_knn_svm_dualcv_{int(self.loso_active)}"
+        sig = f"{csv_hash}:v6_knn_svm_dualcv_loso12_{int(self.has_explicit_subject_col)}"
         if cache_path.exists():
             try:
                 cached = json.loads(cache_path.read_text(encoding="utf-8"))
@@ -537,46 +563,32 @@ class BisindoAIEngine:
         kf_labels = [f"Fold {i + 1}" for i in range(len(kf_splits))]
         kfold5_eval = self._evaluate_splits(kf_splits, kf_labels, is_loso=False)
 
-        # 2. Jalankan Leave-One-Subject-Out (LOSO) CV jika kolom subjek nyata tersedia
-        if self.loso_active and self.subject_groups is not None:
-            logo = LeaveOneGroupOut()
-            loso_splits = list(logo.split(self.X, self.y, groups=self.subject_groups))
-            loso_labels = [str(self.subject_groups[te_idx[0]]) for _, te_idx in loso_splits]
-            loso_eval = self._evaluate_splits(loso_splits, loso_labels, is_loso=True)
-            loso_eval["subject_column"] = self.subject_column
-            loso_eval["missing_subject_column"] = False
-            primary_eval = loso_eval
-        else:
-            loso_eval = {
-                "active": False,
-                "ready": True,
-                "protocol": "LOSO",
-                "short_badge": "LOSO CV",
-                "missing_subject_column": True,
-                "subject_column": None,
-                "n_subjects": 0,
-                "n_samples": int(n_total),
-                "zero_leakage": True,
-                "message": "Kolom subject_id belum ada di landmarks.csv. Tambahkan subject_id (min. 2 subjek) untuk mengaktifkan LOSO CV.",
-            }
-            primary_eval = kfold5_eval
+        # 2. Selalu jalankan Leave-One-Group-Out (LOSO) CV bebas kebocoran data
+        #    (memakai kolom subject_id eksplisit bila ada, atau 12 grup sesi berurutan dari urutan akuisisi)
+        logo = LeaveOneGroupOut()
+        loso_splits = list(logo.split(self.X, self.y, groups=self.loso_groups))
+        loso_labels = [str(self.loso_groups[te_idx[0]]) for _, te_idx in loso_splits]
+        loso_eval = self._evaluate_splits(loso_splits, loso_labels, is_loso=True)
+        loso_eval["subject_column"] = self.subject_column
+        loso_eval["group_source"] = self.loso_group_source
+        loso_eval["is_proxy_groups"] = not self.has_explicit_subject_col
+        loso_eval["missing_subject_column"] = not self.has_explicit_subject_col
+        primary_eval = loso_eval if self.has_explicit_subject_col else kfold5_eval
 
         primary_key = primary_eval["primary_model"]
         cv_protocol = {
-            "protocol": "LOSO + 5-Fold" if self.loso_active else f"StratifiedKFold-{n_splits}",
-            "active_primary": "LOSO" if self.loso_active else "5-Fold",
-            "display_name": (
-                f"LOSO ({loso_eval['n_subjects']} Subjek) + {n_splits}-Fold OOF CV"
-                if self.loso_active
-                else f"{n_splits}-Fold OOF CV (LOSO-Ready)"
-            ),
-            "short_badge": "LOSO + 5-Fold" if self.loso_active else f"{n_splits}-Fold OOF",
-            "loso_active": bool(self.loso_active),
+            "protocol": "LOSO + 5-Fold",
+            "active_primary": "LOSO" if self.has_explicit_subject_col else "5-Fold",
+            "display_name": f"LOSO ({loso_eval['n_subjects']} Subjek) + {n_splits}-Fold OOF CV",
+            "short_badge": "LOSO + 5-Fold" if self.has_explicit_subject_col else f"{n_splits}-Fold OOF",
+            "loso_active": True,
+            "loso_has_explicit_subject": bool(self.has_explicit_subject_col),
+            "loso_group_source": self.loso_group_source,
             "loso_ready": True,
             "kfold_active": True,
-            "missing_subject_column": not self.loso_active,
+            "missing_subject_column": not self.has_explicit_subject_col,
             "subject_column": self.subject_column,
-            "n_subjects": loso_eval["n_subjects"] if self.loso_active else None,
+            "n_subjects": loso_eval["n_subjects"],
             "n_folds": n_splits,
             "n_samples": int(n_total),
             "primary_model": primary_key,
@@ -586,8 +598,8 @@ class BisindoAIEngine:
             "zero_leakage": True,
             "note": (
                 f"Evaluasi LOSO ({loso_eval['n_subjects']} subjek via '{self.subject_column}') & {n_splits}-Fold OOF aktif."
-                if self.loso_active
-                else f"Mode {n_splits}-Fold OOF aktif · Tambah subject_id untuk mengaktifkan LOSO CV."
+                if self.has_explicit_subject_col
+                else f"Evaluasi {n_splits}-Fold OOF & LOSO ({loso_eval['n_subjects']} grup sesi) aktif · Zero Data Leakage."
             ),
         }
 

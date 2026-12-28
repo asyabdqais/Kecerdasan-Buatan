@@ -717,16 +717,6 @@
     <ContributorsSection showHeader={true} />
   </div>
 
-  <!-- ==================== QUIET FOOTER ==================== -->
-  <footer class="home-foot">
-    <span class="tabular">
-      {app.bootstrap?.team?.course || 'UAS Kecerdasan Buatan — 2026'} · {app.bootstrap?.team?.institution || 'Teknik Informatika UIN SUSKA Riau'}
-    </span>
-    <span class="tabular">
-      11 Huruf Statis (A–L) · MediaPipe 21-Sendi · KNN &amp; SVM Linear
-    </span>
-  </footer>
-
   <!-- ==================== FULL-BLEED FOOTER BALLPIT — PECAHKAN BALON BISINDO ==================== -->
   <BalloonPopGame />
 </div>
@@ -1805,19 +1795,6 @@
     border-top: 1px solid var(--line-subtle);
   }
 
-  .home-foot {
-    max-width: var(--container-max);
-    margin: 28px auto 0 auto;
-    padding: 20px 28px 12px 28px;
-    border-top: 1px solid var(--line-subtle);
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    font-size: 12px;
-    color: var(--ink-muted);
-  }
-
   /* ==========================================================================
      Reduced-Motion Accessibility Guardrail
      ========================================================================== */
@@ -1940,9 +1917,6 @@
     .alpha-actions .btn {
       width: 100%;
       justify-content: center;
-    }
-    .home-foot {
-      padding: 18px 16px 24px 16px;
     }
   }
 
