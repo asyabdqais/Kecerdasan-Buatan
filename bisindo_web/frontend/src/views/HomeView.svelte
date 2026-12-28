@@ -9,7 +9,6 @@
   import CountUp from '../components/CountUp.svelte';
   import ObsidianCard from '../components/ObsidianCard.svelte';
   import LetterPhotoGuide from '../components/LetterPhotoGuide.svelte';
-  import BalloonPopGame from '../components/BalloonPopGame.svelte';
   import ContributorsSection from '../components/ContributorsSection.svelte';
   import { reveal } from '../lib/reveal.js';
 
@@ -40,9 +39,9 @@
   const cvBadge = $derived(cvProto?.loso_active ? 'LOSO + 5-Fold' : (cvProto?.short_badge || '5-Fold OOF'));
   const cvModeSub = $derived(
     cvProto?.loso_active
-      ? `${cvProto.n_subjects} subjek · LOSO & 5-Fold`
+      ? `${cvProto.n_subjects} subjek · LOSO`
       : cvProto
-        ? '5-Fold & LOSO'
+        ? '5-Fold OOF'
         : ''
   );
 
@@ -86,37 +85,6 @@
     const low = Math.max(0, 100 - strong - mid);
     return { strong, mid, low, strongCount, midCount, lowCount, total };
   });
-
-  const PILLARS = [
-    {
-      num: '01',
-      title: 'Penerjemah',
-      desc: 'Baca isyarat lewat kamera, rangkai kata, lalu ucapkan.',
-      cta: 'Buka Penerjemah',
-      action: () => app.navigate('studio'),
-    },
-    {
-      num: '02',
-      title: 'Belajar & Kuis',
-      desc: 'Latih posisi jari dengan Ghost Pose dan kuis cepat.',
-      cta: 'Mulai Kuis 5 Soal',
-      action: () => app.navigate('academy', { mode: 'quiz', autoStartQuiz: true }),
-    },
-    {
-      num: '03',
-      title: 'Uji Massal',
-      desc: 'Evaluasi banyak foto sekaligus dan unduh laporan CSV.',
-      cta: 'Buka Uji Massal',
-      action: () => app.navigate('batch'),
-    },
-    {
-      num: '04',
-      title: 'Evaluasi & PCA',
-      desc: 'Pantau klaster 2D dan performa KNN & SVM Linear.',
-      cta: 'Lihat Evaluasi',
-      action: () => app.navigate('evaluation'),
-    },
-  ];
 
   onMount(() => {
     const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -213,14 +181,8 @@
     const lower = q.toLowerCase();
     if (lower.includes('kuis') || lower.includes('quiz')) {
       app.navigate('academy', { mode: 'quiz', autoStartQuiz: true });
-    } else if (lower.includes('trend') || lower.includes('luka') || lower.includes('tiktok')) {
-      app.navigate('studio', { action: 'trendcam' });
     } else if (lower.includes('latih') || lower.includes('akademi')) {
       app.navigate('academy', { mode: 'practice', letter: selectedLetter });
-    } else if (lower.includes('balon') || lower.includes('game') || lower.includes('main')) {
-      document.getElementById('balloon-game')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (lower.includes('teks') || lower.includes('tulis') || lower.includes('sign')) {
-      app.navigate('studio', { action: 'text2sign' });
     } else if (lower.includes('simulasi') || lower.includes('sim')) {
       app.navigate('studio', { action: 'sim' });
     } else if (lower.includes('batch') || lower.includes('massal')) {
@@ -245,7 +207,7 @@
     class="hero-stage"
     class:hero-mounted={heroMounted}
   >
-    <!-- Layer 1: React Bits <Squares /> + Breathing Ambient Radial Glow + Open Vignette + Bottom Fade -->
+    <!-- Layer 1: React Bits <Squares /> + Open Vignette + Bottom Fade -->
     <div class="squares-backdrop" aria-hidden="true">
       <div class="squares-tilt">
         <Squares
@@ -257,7 +219,6 @@
           hoverStrokeColor={isDark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(9, 9, 11, 0.22)'}
         />
       </div>
-      <div class="ambient-glow"></div>
       <div class="squares-vignette"></div>
       <div class="hero-bottom-fade"></div>
     </div>
@@ -267,28 +228,8 @@
       <div class="hero-layout">
         <!-- LEFT FLANKING 3D SPOTLIGHT WIDGETS -->
         <div class="widget-col widget-col-left">
-          <!-- Widget 1: KPI Metric Card + Anchored Hand-Drawn Callout -->
+          <!-- Widget 1: KPI Metric Card -->
           <div class="card-entrance enter-tl">
-            <div class="sketch-callout sc-tl" aria-hidden="true">
-              <span class="hand-note sketch-label">Akurasi Real-time</span>
-              <svg class="sketch-svg" width="76" height="34" viewBox="0 0 76 34" fill="none">
-                <path
-                  class="sketch-path sp-1"
-                  d="M70 6 C 48 4, 26 10, 10 28"
-                  stroke="var(--callout-stroke)"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                />
-                <path
-                  class="sketch-head sp-1"
-                  d="M17 27 L9 29 L11 21"
-                  stroke="var(--callout-stroke)"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
             <div class="card-parallax" style="--dx:-14px; --dy:-10px;">
               <div class="card-float float-a">
                 <SpotlightCard
@@ -383,16 +324,16 @@
         <div class="hero-center">
           <!-- Bold Tight-Tracked Plus Jakarta Sans H1 with Word-by-Word Masked Blur Reveal -->
           <h1 class="hero-headline">
-            <BlurText text="Pahami isyarat BISINDO" animateBy="words" direction="bottom" delay={60} startDelay={70} />
-            <BlurText text="dalam sekejap" animateBy="words" direction="bottom" delay={60} startDelay={240} />
+            <BlurText text="Penerjemah Abjad" animateBy="words" direction="bottom" delay={60} startDelay={70} />
+            <BlurText text="BISINDO" animateBy="words" direction="bottom" delay={60} startDelay={210} />
           </h1>
 
           <!-- Subtitle -->
           <p class="hero-lead enter-subtitle">
-            Terjemahkan isyarat BISINDO real-time dengan koreksi jari XAI.
+            Kenali 11 huruf statis (A–L) lewat kamera atau foto.
           </p>
 
-          <!-- Animated Prism Gradient Command Bar -->
+          <!-- Clean Neutral Border Command Bar -->
           <div class="command-enter">
             <form class="command-shell" onsubmit={handleHeroCommand}>
               <div class="command-inner">
@@ -421,58 +362,38 @@
             <button
               class="quick-pill chip-enter"
               style="--chip-delay: 540ms;"
-              onclick={() => app.navigate('studio', { action: 'trendcam' })}
+              onclick={() => app.navigate('academy', { mode: 'quiz', autoStartQuiz: true })}
             >
-              Trend Cam
+              Kuis
             </button>
             <button
               class="quick-pill chip-enter"
               style="--chip-delay: 590ms;"
-              onclick={() => app.navigate('academy', { mode: 'quiz', autoStartQuiz: true })}
+              onclick={() => app.navigate('batch')}
             >
-              Kuis 5 Soal
+              Uji Massal
             </button>
             <button
               class="quick-pill chip-enter"
               style="--chip-delay: 640ms;"
-              onclick={() => app.navigate('studio', { action: 'text2sign' })}
+              onclick={() => app.navigate('pca')}
             >
-              Teks → Isyarat
+              Ruang PCA
             </button>
             <button
               class="quick-pill chip-enter"
               style="--chip-delay: 690ms;"
-              onclick={() => app.navigate('pca')}
+              onclick={() => app.navigate('evaluation')}
             >
-              Peta PCA 2D
+              Evaluasi
             </button>
           </div>
         </div>
 
         <!-- RIGHT FLANKING 3D SPOTLIGHT WIDGETS -->
         <div class="widget-col widget-col-right">
-          <!-- Widget 3: Segmented F1 / Health Breakdown Card + Anchored Callout -->
+          <!-- Widget 3: Segmented F1 / Health Breakdown Card -->
           <div class="card-entrance enter-tr">
-            <div class="sketch-callout sc-tr" aria-hidden="true">
-              <span class="hand-note sketch-label">Stabilitas F1</span>
-              <svg class="sketch-svg" width="76" height="34" viewBox="0 0 76 34" fill="none">
-                <path
-                  class="sketch-path sp-2"
-                  d="M6 6 C 28 4, 50 10, 66 28"
-                  stroke="var(--callout-stroke)"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                />
-                <path
-                  class="sketch-head sp-2"
-                  d="M59 27 L67 29 L65 21"
-                  stroke="var(--callout-stroke)"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
             <div class="card-parallax" style="--dx:15px; --dy:-11px;">
               <div class="card-float float-c">
                 <SpotlightCard
@@ -532,7 +453,7 @@
             </div>
           </div>
 
-          <!-- Widget 4: Quoted XAI Citation Card + Anchored Callout -->
+          <!-- Widget 4: Sample Detection Card -->
           <div class="card-entrance enter-br">
             <div class="card-parallax" style="--dx:11px; --dy:14px;">
               <div class="card-float float-d">
@@ -541,87 +462,29 @@
                   borderGlowColor={isDark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(9, 9, 11, 0.2)'}
                   className="hero-widget-card hero-tilt-right"
                 >
-                  <p class="quote-query">
-                    “panduan geometri huruf {selectedLetter} ({activeGuide?.hands || 2} tangan)”
-                  </p>
-
-                  <div class="platform-row" aria-hidden="true">
-                    <span class="plat-icon" title="MediaPipe 21-Sendi">◎</span>
-                    <span class="plat-icon active" title="XAI Anatomi Jari">✳</span>
-                    <span class="plat-icon" title="SVM Linear">✦</span>
-                    <span class="plat-icon" title="KNN (K=1 Manhattan)">✹</span>
-                    <span class="plat-icon" title="OOD Anomaly Guard">◈</span>
+                  <div class="w-head">
+                    <span class="w-title">Contoh Deteksi · Huruf {selectedLetter}</span>
+                    <span class="w-meta tabular">{activeGuide?.hands || 2}T</span>
                   </div>
 
                   <div class="quote-nested">
-                    <div class="quote-chip">
-                      <span class="quote-chip-dot">✳</span>
-                      <span>XAI Coach</span>
-                    </div>
-                    <p class="quote-excerpt">
+                    <p class="quote-excerpt" style="margin-top:0;">
                       <mark class="brand-mark-hl">Huruf {selectedLetter}</mark>
                       {activeGuide
                         ? ` — ${activeGuide.tip}`
                         : ' — Posisikan landmark tangan sejajar kamera untuk klasifikasi 128-D presisi.'}
                     </p>
                     <div class="quote-foot">
-                      <span class="tabular" style="color:var(--ink-muted);">{activeGuide?.hands || 1}T</span>
+                      <span class="tabular" style="color:var(--ink-muted);">{activeGuide?.hands || 2} Tangan</span>
                       <span style="color:var(--ok);font-weight:500;">Valid OOD</span>
                     </div>
                   </div>
                 </SpotlightCard>
               </div>
             </div>
-            <div class="sketch-callout sc-br" aria-hidden="true">
-              <span class="hand-note sketch-label">Koreksi Jari XAI</span>
-              <svg class="sketch-svg" width="58" height="32" viewBox="0 0 58 32" fill="none">
-                <path
-                  class="sketch-path sp-3"
-                  d="M6 26 C 24 26, 40 19, 48 6"
-                  stroke="var(--callout-stroke)"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                />
-                <path
-                  class="sketch-head sp-3"
-                  d="M41 9 L49 5 L50 13"
-                  stroke="var(--callout-stroke)"
-                  stroke-width="1.35"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- ==================== 4-CARD SPOTLIGHT CAPABILITY STRIP ==================== -->
-  <section class="section-wrap" aria-label="Fitur Utama">
-    <div class="pillars-grid">
-      {#each PILLARS as item, idx}
-        <div use:reveal={{ delay: idx * 60 }}>
-          <SpotlightCard
-            as="button"
-            onclick={item.action}
-            spotlightColor={isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(9, 9, 11, 0.045)'}
-            borderGlowColor={isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(9, 9, 11, 0.16)'}
-            className="pillar-spotlight"
-          >
-            <div>
-              <span class="pillar-num mono">{item.num}</span>
-              <h2 class="pillar-title">{item.title}</h2>
-              <p class="pillar-desc">{item.desc}</p>
-            </div>
-            <span class="pillar-link">
-              <span>{item.cta}</span>
-              <Icon name="arrow-right" size={13} />
-            </span>
-          </SpotlightCard>
-        </div>
-      {/each}
     </div>
   </section>
 
@@ -648,7 +511,7 @@
 
       <ObsidianCard mode="interactive" padding="22px">
         <div class="alpha-grid">
-          <LetterPhotoGuide guide={activeGuide} aspect="4/3" />
+          <LetterPhotoGuide guide={activeGuide} aspect="4/3" allowCapture={false} />
 
           <div class="alpha-info">
             <div>
@@ -698,13 +561,6 @@
                 <span>Latih Huruf {activeGuide.label}</span>
                 <Icon name="arrow-right" size={14} />
               </button>
-              <button
-                type="button"
-                class="btn"
-                onclick={() => app.navigate('studio', { action: 'text2sign' })}
-              >
-                Teks → Isyarat
-              </button>
             </div>
           </div>
         </div>
@@ -712,7 +568,7 @@
     </section>
   {/if}
 
-  <!-- ==================== TIM & KONTRIBUTOR (PULLABLE LANYARD CARDS) ==================== -->
+  <!-- ==================== TIM PENGEMBANG (PULLABLE LANYARD CARDS) ==================== -->
   <div id="tim-kontributor">
     <ContributorsSection showHeader={true} />
   </div>
@@ -726,18 +582,9 @@
       11 Huruf Statis (A–L) · MediaPipe 21-Sendi · KNN &amp; SVM Linear
     </span>
   </footer>
-
-  <!-- ==================== FULL-BLEED FOOTER BALLPIT — PECAHKAN BALON BISINDO ==================== -->
-  <BalloonPopGame />
 </div>
 
 <style>
-  @property --prism-angle {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 90deg;
-  }
-
   /* ==========================================================================
      True Full-Viewport Hero Stage + Boosted Animated Squares Background
      ========================================================================== */
@@ -771,27 +618,6 @@
     transform: scale(1.18) rotate(-6deg);
     transform-origin: center center;
     pointer-events: auto;
-  }
-
-  /* Faint Breathing Ambient Radial Glow Centered Behind Headline */
-  .ambient-glow {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-      ellipse 46% 42% at 50% 44%,
-      rgba(165, 180, 252, 0.95) 0%,
-      rgba(147, 51, 234, 0.35) 36%,
-      transparent 72%
-    );
-    opacity: 0.06;
-    animation: ambient-breathe 8s ease-in-out infinite;
-    will-change: opacity;
-  }
-
-  @keyframes ambient-breathe {
-    0%, 100% { opacity: 0.06; }
-    50% { opacity: 0.11; }
   }
 
   /* Opened-up radial vignette so center and mid-edge grid lines stay unmistakably crisp */
@@ -854,105 +680,6 @@
   }
 
   /* ==========================================================================
-     Curved Hand-Drawn SVG Callout Annotations (Anchored to Columns on >= 1280px)
-     ========================================================================== */
-  .sketch-callout {
-    display: none;
-  }
-
-  @media (min-width: 1280px) {
-    .sketch-callout {
-      position: absolute;
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      pointer-events: none;
-      z-index: 4;
-      color: var(--ink-muted);
-      opacity: 0;
-      transition: opacity 600ms ease-out 850ms;
-    }
-
-    .hero-mounted .sketch-callout {
-      opacity: 0.92;
-    }
-  }
-
-  /* Symmetrical top callouts anchored directly above Meta-Ensemble (left) & Stabilitas Kelas (right) */
-  .sc-tl {
-    top: -48px;
-    left: calc(100% - 46px);
-    flex-direction: column;
-    align-items: flex-end;
-  }
-
-  .sc-tr {
-    top: -48px;
-    right: calc(100% - 46px);
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  /* Cleanly positioned below lower-left of XAI Coach, well clear of center quick chips */
-  .sc-br {
-    top: calc(100% + 4px);
-    left: -18px;
-    align-items: flex-end;
-    gap: 4px;
-  }
-
-  .sketch-label {
-    font-size: 17px;
-    line-height: 1;
-    color: var(--ink-muted);
-    letter-spacing: 0.01em;
-    white-space: nowrap;
-  }
-
-  .sketch-svg {
-    overflow: visible;
-  }
-
-  .sketch-path {
-    stroke-dasharray: 120;
-    stroke-dashoffset: 120;
-    transition: stroke-dashoffset 1200ms ease-in-out;
-  }
-
-  .sketch-head {
-    stroke-dasharray: 32;
-    stroke-dashoffset: 32;
-    transition: stroke-dashoffset 450ms ease-out;
-  }
-
-  .hero-mounted .sp-1 {
-    stroke-dashoffset: 0;
-    transition-delay: 900ms;
-  }
-
-  .hero-mounted .sketch-head.sp-1 {
-    transition-delay: 1750ms;
-  }
-
-  .hero-mounted .sp-2 {
-    stroke-dashoffset: 0;
-    transition-delay: 1050ms;
-  }
-
-  .hero-mounted .sketch-head.sp-2 {
-    transition-delay: 1900ms;
-  }
-
-  .hero-mounted .sp-3 {
-    stroke-dashoffset: 0;
-    transition-delay: 1200ms;
-  }
-
-  .hero-mounted .sketch-head.sp-3 {
-    transition-delay: 2050ms;
-  }
-
-  /* ==========================================================================
      Center Modern Bold Grotesque Hero Stack + Choreographed Entrance
      ========================================================================== */
   .hero-center {
@@ -1010,7 +737,7 @@
   }
 
   /* ==========================================================================
-     Animated 1.5px Flowing Prism Command Bar + Micro-Interactions
+     Clean Neutral Border Command Bar
      ========================================================================== */
   .command-enter {
     pointer-events: none;
@@ -1032,40 +759,28 @@
   .command-shell {
     pointer-events: auto;
     width: 100%;
-    padding: 1.5px;
     border-radius: var(--radius-pill);
-    background: linear-gradient(
-      var(--prism-angle),
-      #4F46E5 0%,
-      #9333EA 26%,
-      #F59E0B 52%,
-      #38BDF8 78%,
-      #4F46E5 100%
-    );
-    background-size: 220% 220%;
-    animation: prism-spin 6s linear infinite;
-    transition: box-shadow 220ms var(--ease), filter 220ms var(--ease);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--bg-input);
+    transition: border-color 180ms var(--ease), box-shadow 220ms var(--ease);
   }
 
-  @keyframes prism-spin {
-    0% {
-      --prism-angle: 0deg;
-      background-position: 0% 50%;
-    }
-    50% {
-      background-position: 100% 50%;
-    }
-    100% {
-      --prism-angle: 360deg;
-      background-position: 0% 50%;
-    }
+  :global([data-theme="light"]) .command-shell {
+    border-color: rgba(9, 9, 11, 0.12);
   }
 
   .command-shell:focus-within {
-    filter: saturate(1.18) brightness(1.06);
+    border-color: rgba(255, 255, 255, 0.28);
     box-shadow:
-      0 0 0 3px rgba(79, 70, 229, 0.18),
-      0 18px 38px -14px rgba(0, 0, 0, 0.85);
+      0 0 0 3px rgba(255, 255, 255, 0.06),
+      0 14px 32px -14px rgba(0, 0, 0, 0.7);
+  }
+
+  :global([data-theme="light"]) .command-shell:focus-within {
+    border-color: rgba(9, 9, 11, 0.28);
+    box-shadow:
+      0 0 0 3px rgba(9, 9, 11, 0.06),
+      0 12px 26px -12px rgba(9, 9, 11, 0.12);
   }
 
   .command-inner {
@@ -1531,68 +1246,18 @@
   .dot-neutral { background: var(--neutral-bar); }
   .dot-err { background: var(--err); }
 
-  /* Quoted Citation Card */
-  .quote-query {
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.4;
-    letter-spacing: -0.01em;
-    color: var(--ink);
-  }
-
-  .platform-row {
-    margin-top: 11px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .plat-icon {
-    width: 24px;
-    height: 24px;
-    border-radius: var(--radius-pill);
-    background: var(--bg-nested);
-    border: 1px solid var(--line);
-    color: var(--ink-muted);
-    font-size: 11px;
-    display: grid;
-    place-items: center;
-  }
-
-  .plat-icon.active {
-    color: #38BDF8;
-    border-color: var(--line-strong);
-  }
-
+  /* Sample Detection Card */
   .quote-nested {
-    margin-top: 10px;
-    padding: 10px 11px;
+    margin-top: 12px;
+    padding: 11px 12px;
     border-radius: var(--radius-nested);
     background: var(--bg-nested);
     border: 1px solid var(--line-subtle);
   }
 
-  .quote-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: var(--bg-surface);
-    border: 1px solid var(--line);
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-
-  .quote-chip-dot {
-    color: #38BDF8;
-  }
-
   .quote-excerpt {
-    margin-top: 7px;
     font-size: 12px;
-    line-height: 1.48;
+    line-height: 1.5;
     color: var(--ink-secondary);
   }
 
@@ -1605,9 +1270,9 @@
   }
 
   .quote-foot {
-    margin-top: 7px;
+    margin-top: 8px;
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     gap: 8px;
     font-size: 11.5px;
   }
@@ -1616,63 +1281,12 @@
   .section-wrap {
     max-width: var(--container-max);
     margin: 0 auto;
-    padding: 28px 28px 0 28px;
-  }
-
-  .pillars-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
-  }
-
-  :global(.pillar-spotlight) {
-    width: 100%;
-    padding: 24px;
-    color: var(--ink);
-    text-align: left;
-    cursor: pointer;
-    transition: transform var(--t-base) var(--ease), border-color var(--t-fast) var(--ease);
-  }
-
-  :global(.pillar-spotlight:hover) {
-    transform: translateY(-2px);
-    border-color: var(--line-strong);
-  }
-
-  .pillar-num {
-    display: block;
-    font-size: 11.5px;
-    color: var(--accent-text);
-    margin-bottom: 12px;
-  }
-
-  .pillar-title {
-    font-size: 15.5px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    margin-bottom: 8px;
-    color: var(--ink);
-  }
-
-  .pillar-desc {
-    font-size: 13px;
-    color: var(--ink-secondary);
-    line-height: 1.55;
-    margin-bottom: 22px;
-  }
-
-  .pillar-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink);
+    padding: 36px 28px 0 28px;
   }
 
   /* 11 Abjad Statis BISINDO Showcase */
   .alphabet-showcase {
-    padding-top: 34px;
+    padding-top: 44px;
   }
 
   .alpha-head {
@@ -1808,7 +1422,7 @@
   .home-foot {
     max-width: var(--container-max);
     margin: 28px auto 0 auto;
-    padding: 20px 28px 12px 28px;
+    padding: 20px 28px 36px 28px;
     border-top: 1px solid var(--line-subtle);
     display: flex;
     justify-content: space-between;
@@ -1822,27 +1436,19 @@
      Reduced-Motion Accessibility Guardrail
      ========================================================================== */
   @media (prefers-reduced-motion: reduce) {
-    .ambient-glow,
-    .command-shell,
     .card-float {
       animation: none !important;
     }
     .enter-subtitle,
     .command-enter,
     .chip-enter,
-    .card-entrance,
-    .sketch-callout {
+    .card-entrance {
       opacity: 1 !important;
       transform: none !important;
       transition: none !important;
     }
     .bar-grow {
       transform: scaleX(1) !important;
-      transition: none !important;
-    }
-    .sketch-path,
-    .sketch-head {
-      stroke-dashoffset: 0 !important;
       transition: none !important;
     }
   }
@@ -1865,9 +1471,6 @@
     .hero-center {
       order: 1;
     }
-    .sketch-callout {
-      display: none !important;
-    }
     .card-float {
       animation: none !important;
     }
@@ -1886,9 +1489,6 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       width: 100%;
-    }
-    .pillars-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .alpha-grid {
       grid-template-columns: 1fr;
@@ -1922,8 +1522,7 @@
       padding: 0 14px;
     }
     .widget-col-left,
-    .widget-col-right,
-    .pillars-grid {
+    .widget-col-right {
       grid-template-columns: 1fr;
       gap: 12px;
     }

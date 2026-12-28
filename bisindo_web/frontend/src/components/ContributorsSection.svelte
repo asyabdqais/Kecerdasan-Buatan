@@ -124,8 +124,8 @@
 <section bind:this={sectionEl} class="contrib-section" class:compact aria-label="Tim & Kontributor">
   {#if showHeader}
     <div class="contrib-head">
-      <h2 class="contrib-title">Di balik Isyarat BISINDO AI</h2>
-      <p class="contrib-sub">Tim pengembang Isyarat BISINDO AI.</p>
+      <h2 class="contrib-title">Tim Pengembang</h2>
+      <p class="contrib-sub">Kelompok UAS Kecerdasan Buatan — UIN Sultan Syarif Kasim Riau.</p>
     </div>
   {/if}
 
@@ -156,26 +156,6 @@
     </button>
 
     <div class="lanyard-stage">
-      <!-- Subtle Caveat Callout Hint Pointing to First Badge -->
-      <div class="pull-hint" class:dismissed={hasInteracted} class:shown={visible} aria-hidden="true">
-        <span class="hand-note pull-hint-text">Tarik lanyard atau klik untuk balik!</span>
-        <svg class="pull-hint-svg" width="76" height="36" viewBox="0 0 76 36" fill="none">
-          <path
-            d="M8 10 C 32 4, 54 12, 66 30"
-            stroke="var(--callout-stroke)"
-            stroke-width="1.4"
-            stroke-linecap="round"
-          />
-          <path
-            d="M58 29 L67 31 L65 22"
-            stroke="var(--callout-stroke)"
-            stroke-width="1.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </div>
-
       <!-- Continuous Metallic Top Rail Spanning Above the 3 Visible Cards -->
       <div class="top-rail" aria-hidden="true">
         <span class="rail-cap"></span>
@@ -351,40 +331,6 @@
     padding-top: 12px;
   }
 
-  .pull-hint {
-    position: absolute;
-    top: -36px;
-    left: 40px;
-    display: flex;
-    align-items: flex-start;
-    gap: 4px;
-    pointer-events: none;
-    z-index: 6;
-    opacity: 0;
-    transform: translateY(6px);
-    transition: opacity 420ms ease, transform 420ms ease;
-  }
-
-  .pull-hint.shown {
-    opacity: 0.92;
-    transform: translateY(0);
-  }
-
-  .pull-hint.dismissed {
-    opacity: 0 !important;
-    transform: translateY(-6px) !important;
-  }
-
-  .pull-hint-text {
-    font-size: 19px;
-    color: var(--ink-muted);
-    white-space: nowrap;
-  }
-
-  .pull-hint-svg {
-    margin-top: 2px;
-  }
-
   /* Continuous Metallic Top Rail */
   .top-rail {
     position: relative;
@@ -516,16 +462,6 @@
   @media (max-width: 1023px) {
     .carousel-shell {
       padding: 0 52px;
-    }
-    .pull-hint {
-      position: relative;
-      top: 0;
-      left: 0;
-      justify-content: center;
-      margin-bottom: 12px;
-    }
-    .pull-hint-svg {
-      display: none;
     }
   }
 

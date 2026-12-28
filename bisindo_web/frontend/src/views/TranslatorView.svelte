@@ -22,8 +22,6 @@
   import ObsidianCard from '../components/ObsidianCard.svelte';
   import PillButton from '../components/PillButton.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
-  import TextToSignPlayer from '../components/TextToSignPlayer.svelte';
-  import TrendCamStudio from '../components/TrendCamStudio.svelte';
   import LetterPhotoGuide from '../components/LetterPhotoGuide.svelte';
   import Magnet from '../components/Magnet.svelte';
   import DecryptedText from '../components/DecryptedText.svelte';
@@ -35,7 +33,7 @@
   const WINDOW_SIZE = 8;
   const FRAMING_DEBOUNCE_MS = 400;
 
-  let inputMode = $state('webcam'); // 'webcam' | 'trendcam' | 'upload' | 'simulator' | 'text2sign'
+  let inputMode = $state('webcam'); // 'webcam' | 'upload' | 'simulator'
   let cameraActive = $state(false);
   let hasVisual = $state(false);
   let autoCommit = $state(true);
@@ -100,13 +98,6 @@
     app.studioAutoAction = null;
     if (act === 'camera') startWebcam();
     else if (act === 'sim') runSimulator();
-    else if (act === 'trendcam') {
-      stopWebcam();
-      inputMode = 'trendcam';
-    } else if (act === 'text2sign') {
-      stopWebcam();
-      inputMode = 'text2sign';
-    }
   });
 
   $effect(() => {
@@ -455,7 +446,6 @@
   }
 
   function handleKeydown(e) {
-    if (app.datasetRecorderOpen) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'SELECT') return;
     if (e.key === 'Enter' && pred) {
@@ -473,7 +463,7 @@
 
 <div class="translator-root">
   <PageHeader
-    title="Penerjemah Isyarat"
+    title="Penerjemah"
     subtitle="Arahkan tangan ke kamera atau unggah foto."
     background="dotgrid-static"
     titleEffect="decrypted"
@@ -481,53 +471,19 @@
     {#snippet actions()}
       <div class="tabs" role="tablist" aria-label="Sumber Input">
         <button class="tab-btn" class:active={inputMode === 'webcam'} onclick={() => (inputMode = 'webcam')}>Kamera</button>
-        <button
-          class="tab-btn"
-          class:active={inputMode === 'trendcam'}
-          onclick={() => { stopWebcam(); inputMode = 'trendcam'; }}
-        >
-          Trend Cam
-        </button>
         <button class="tab-btn" class:active={inputMode === 'upload'} onclick={() => fileInputEl?.click()}>Unggah Foto</button>
         <button class="tab-btn" class:active={inputMode === 'simulator'} onclick={() => runSimulator()}>Simulasi</button>
-        <button
-          class="tab-btn"
-          class:active={inputMode === 'text2sign'}
-          onclick={() => { stopWebcam(); inputMode = 'text2sign'; }}
-        >
-          Teks → Isyarat
-        </button>
       </div>
     {/snippet}
   </PageHeader>
 
   <input bind:this={fileInputEl} type="file" accept="image/jpeg,image/png,image/webp" hidden onchange={handleFileUpload} />
 
-  {#if inputMode === 'trendcam'}
-    <section class="rail-band trendcam-wrap">
-      <TrendCamStudio />
-    </section>
-  {:else}
   <section class="studio-grid rail-band">
-    <!-- Left Column: Camera Stage OR Text -> Sign Player -->
+    <!-- Left Column: Camera Stage -->
     <div class="left-stack">
-      <ObsidianCard mode="static" prism={cameraActive || inputMode === 'text2sign'} padding="20px 22px">
-        {#if inputMode === 'text2sign'}
-          <div class="stage-col-inner">
-            <div class="stage-bar">
-              <div class="stage-status">
-                <span class="dot live"></span>
-                <span class="mono">Teks → Animasi Isyarat 128-D</span>
-              </div>
-              <button class="btn btn-sm" onclick={() => (inputMode = 'webcam')}>
-                <Icon name="camera" size={13} />
-                <span>Kamera</span>
-              </button>
-            </div>
-            <TextToSignPlayer />
-          </div>
-        {:else}
-          <div class="stage-col-inner">
+      <ObsidianCard mode="static" prism={cameraActive} padding="20px 22px">
+        <div class="stage-col-inner">
             <div class="stage-bar">
               <div class="stage-status">
                 <span class="dot" class:live={cameraActive}></span>
@@ -714,7 +670,6 @@
               {/if}
             </div>
           </div>
-        {/if}
       </ObsidianCard>
     </div>
 
@@ -901,7 +856,7 @@
       <ObsidianCard mode="interactive" padding="20px 22px">
         <div class="composer-inner">
           <div class="composer-head">
-            <span class="label-xs">Pengeja Kata</span>
+            <span class="label-xs">Susun Kata</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <ClickSpark sparkColor="#10B981" sparkRadius={16}>
                 <PillButton variant="secondary" size="sm" disabled={!spelledText.trim()} onclick={copyText}>
@@ -964,14 +919,9 @@
       </ObsidianCard>
     </div>
   </section>
-  {/if}
 </div>
 
 <style>
-  .trendcam-wrap {
-    padding-bottom: 44px;
-  }
-
   .xai-inline-body {
     display: flex;
     align-items: flex-start;
